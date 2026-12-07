@@ -125,7 +125,9 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
       } else {
         contact = await state.updateContact(widget.contactId!, body);
       }
-      if (mounted) context.go('/contacts/${contact.id}');
+      if (!mounted) return;
+      // Replace stack so Home/Contacts tabs don't keep a stale form route.
+      context.go('/contacts/${contact.id}');
     } on ApiException catch (e) {
       setState(() => _error = e.message);
     } catch (e) {

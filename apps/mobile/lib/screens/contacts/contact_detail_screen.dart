@@ -49,29 +49,10 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
   }
 
   Future<void> _logReachOut() async {
-    final noteCtrl = TextEditingController();
     final note = await showDialog<String?>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('I reached out'),
-        content: TextField(
-          controller: noteCtrl,
-          decoration: const InputDecoration(
-            labelText: 'What happened? (optional)',
-            border: OutlineInputBorder(),
-          ),
-          maxLines: 3,
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, noteCtrl.text.trim()),
-            child: const Text('Log'),
-          ),
-        ],
-      ),
+      builder: (ctx) => const _ReachOutNoteDialog(),
     );
-    noteCtrl.dispose();
     if (note == null) return;
     final contacts = context.read<ContactsState>();
     try {
@@ -248,5 +229,45 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
 
   Widget _chip(String label) {
     return Chip(label: Text(label));
+  }
+}
+
+class _ReachOutNoteDialog extends StatefulWidget {
+  const _ReachOutNoteDialog();
+
+  @override
+  State<_ReachOutNoteDialog> createState() => _ReachOutNoteDialogState();
+}
+
+class _ReachOutNoteDialogState extends State<_ReachOutNoteDialog> {
+  final _noteCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('I reached out'),
+      content: TextField(
+        controller: _noteCtrl,
+        decoration: const InputDecoration(
+          labelText: 'What happened? (optional)',
+          border: OutlineInputBorder(),
+        ),
+        maxLines: 3,
+        onSubmitted: (v) => Navigator.pop(context, v.trim()),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _noteCtrl.text.trim()),
+          child: const Text('Log'),
+        ),
+      ],
+    );
   }
 }
