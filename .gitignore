@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+**/build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Env / secrets
+.env
+.env.local
+**/.env
+!**/.env.example
+**/google-services.json
+**/GoogleService-Info.plist
+**/firebase_options.dart
+**/service-account*.json
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+*.swp
+
+# Logs / coverage
+*.log
+coverage/
+dist/
+
+# Flutter
+apps/mobile/.dart_tool/
+apps/mobile/build/
+apps/mobile/.flutter-plugins-dependencies
+
+# Misc
+*.sqlite
+.turbo/

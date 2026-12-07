@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: friendcrm
+      POSTGRES_PASSWORD: friendcrm
+      POSTGRES_DB: friendcrm
+    ports:
+      - "5432:5432"
+    volumes:
+      - friendcrm_pg:/var/lib/postgresql/data
+
+volumes:
+  friendcrm_pg:
