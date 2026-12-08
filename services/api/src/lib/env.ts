@@ -21,8 +21,14 @@ const envSchema = z.object({
   SMTP_FROM: z.string().default("Friend CRM <noreply@friendcrm.local>"),
   RESEND_API_KEY: z.string().optional().default(""),
   EMAIL_FROM: z.string().optional().default(""),
+  // Friend CRM native FCM credentials
   FIREBASE_SERVICE_ACCOUNT_PATH: z.string().optional().default(""),
   FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional().default(""),
+  // DocAlert-compatible aliases (same Firebase project / service account)
+  FIREBASE_PROJECT_ID: z.string().optional().default(""),
+  GOOGLE_APPLICATION_CREDENTIALS: z.string().optional().default(""),
+  FIREBASE_CLIENT_EMAIL: z.string().optional().default(""),
+  FIREBASE_PRIVATE_KEY: z.string().optional().default(""),
   WORKER_ENABLED: z
     .string()
     .optional()

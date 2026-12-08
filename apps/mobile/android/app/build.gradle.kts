@@ -42,3 +42,9 @@ android {
 flutter {
     source = "../.."
 }
+
+// Apply only when google-services.json is present (gitignored; see .example).
+val googleServicesJson = file("google-services.json")
+if (googleServicesJson.exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}

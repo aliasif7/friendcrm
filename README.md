@@ -14,6 +14,8 @@ Product specs live outside this repo (PRD + builder brief). This README is the r
 /
   apps/mobile/          # Flutter iOS + Android client
   services/api/         # Express REST API + due-notification worker
+  docs/firebase-setup.md
+  scripts/link-docalert-firebase-env.sh
   docker-compose.yml    # Optional local Postgres
 ```
 
@@ -24,7 +26,7 @@ Product specs live outside this repo (PRD + builder brief). This README is the r
 - Node.js 20+
 - PostgreSQL 16+ (or Docker)
 - Flutter 3.38+ (Dart 3.10+)
-- For push on device: Firebase project + `google-services.json` / `GoogleService-Info.plist` (optional for local UI work)
+- For push on device: same Firebase project as DocAlert + **new** Friend CRM Android/iOS apps + client config files (optional for local UI work). See [`docs/firebase-setup.md`](docs/firebase-setup.md).
 
 ---
 
@@ -102,6 +104,9 @@ curl -X POST http://localhost:3000/v1/admin/run-due-notifications \
 | `RESEND_API_KEY` / `EMAIL_FROM` | No | Alternative to SMTP |
 | `FIREBASE_SERVICE_ACCOUNT_PATH` | No | Path to FCM service account JSON; **push stubbed** when unset |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | No | Inline service account JSON instead of path |
+| `FIREBASE_PROJECT_ID` | No | DocAlert-compatible; used with file path or inline email/key |
+| `GOOGLE_APPLICATION_CREDENTIALS` | No | DocAlert-compatible alias for service-account JSON path |
+| `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` | No | DocAlert-compatible inline creds (with `FIREBASE_PROJECT_ID`) |
 | `WORKER_ENABLED` | No | Default `true` |
 | `WORKER_INTERVAL_MS` | No | Default `900000` (15 min) |
 | `EMBED_WORKER` | No | Default `true` — run worker inside API process |
@@ -161,12 +166,22 @@ Bottom tabs: **Home · Contacts · Settings**
 
 Also: Welcome/Sign in, Sign up, Forgot/Reset password, Contact form, Contact detail (log reach-out, snooze, archive), Archive list.
 
-### Push / FCM
+### Push / FCM (reuse DocAlert Firebase)
 
-1. Create a Firebase project and enable Cloud Messaging.
-2. Add Android (`google-services.json`) and/or iOS (`GoogleService-Info.plist`) apps.
-3. Set `FIREBASE_SERVICE_ACCOUNT_PATH` (or `_JSON`) on the API.
+Full runbook: [`docs/firebase-setup.md`](docs/firebase-setup.md).
+
+**Reuse** DocAlert’s Firebase project + server service account. **Do not** copy DocAlert’s `google-services.json` / `GoogleService-Info.plist` (wrong package/bundle).
+
+| Friend CRM app ID | Value |
+|-------------------|--------|
+| Android package | `com.friendcrm.friend_crm` |
+| iOS bundle | `com.friendcrm.friendCrm` |
+
+1. In Firebase Console (DocAlert project): register **new** Android + iOS apps with the IDs above; download configs into the paths in the setup doc (gitignored). Placeholders: `*.example` next to those paths.
+2. For iOS, attach an APNs key under the Friend CRM iOS app’s Cloud Messaging settings.
+3. Wire API creds — either Friend CRM native `FIREBASE_SERVICE_ACCOUNT_PATH` / `_JSON`, **or** DocAlert’s `GOOGLE_APPLICATION_CREDENTIALS` / `FIREBASE_CLIENT_EMAIL`+`FIREBASE_PRIVATE_KEY`(+`FIREBASE_PROJECT_ID`). Helper: `./scripts/link-docalert-firebase-env.sh --check`
 4. In the app Settings screen, tap **Enable** to request permission and `POST /me/devices`.
+5. `GET /healthz` reports `push.mode` as `firebase` or `stubbed`.
 
 Without Firebase config, the app still runs; push registration no-ops, and the API worker logs stubbed notifications.
 
@@ -189,7 +204,7 @@ Password-reset deep link scheme: `friendcrm://reset-password?token=...` (wire as
 
 | Item | Status |
 |------|--------|
-| FCM production credentials | Stubbed until Firebase service account + app config files are supplied |
+| FCM production credentials | Stubbed until DocAlert service account is wired + **new** Friend CRM app configs are downloaded (see `docs/firebase-setup.md`) |
 | Transactional email (Resend/SMTP) | Stubbed to logs until env set |
 | Sign in with Apple | Not built (PRD Should) |
 | Sign in with Google | Not built (PRD Could) |
