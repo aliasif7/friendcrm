@@ -24,7 +24,7 @@ const envSchema = z.object({
   // Friend CRM native FCM credentials
   FIREBASE_SERVICE_ACCOUNT_PATH: z.string().optional().default(""),
   FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional().default(""),
-  // DocAlert-compatible aliases (same Firebase project / service account)
+  // Alternate Firebase ops aliases (same names as common FCM layouts)
   FIREBASE_PROJECT_ID: z.string().optional().default(""),
   GOOGLE_APPLICATION_CREDENTIALS: z.string().optional().default(""),
   FIREBASE_CLIENT_EMAIL: z.string().optional().default(""),

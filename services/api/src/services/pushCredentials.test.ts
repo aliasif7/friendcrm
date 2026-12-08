@@ -1,5 +1,5 @@
 /**
- * Lightweight checks for DocAlert-compatible Firebase credential resolution.
+ * Lightweight checks for Firebase credential resolution (path / JSON / aliases).
  * Run: npx tsx src/services/pushCredentials.test.ts
  */
 import assert from "node:assert/strict";
@@ -52,7 +52,7 @@ async function main() {
   assert.match(inline.fields.privateKey, /BEGIN PRIVATE KEY/);
   assert.doesNotMatch(inline.fields.privateKey, /\\n/);
 
-  // Path alias (DocAlert GOOGLE_APPLICATION_CREDENTIALS)
+  // Path alias (GOOGLE_APPLICATION_CREDENTIALS)
   env.FIREBASE_CLIENT_EMAIL = "";
   env.FIREBASE_PRIVATE_KEY = "";
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "friendcrm-fcm-"));
@@ -70,7 +70,7 @@ async function main() {
   assert.ok(fromGac && fromGac.kind === "path");
   assert.equal(fromGac.path, saPath);
 
-  // Friend CRM PATH wins over DocAlert GAC when both exist
+  // FIREBASE_SERVICE_ACCOUNT_PATH wins over GOOGLE_APPLICATION_CREDENTIALS
   const saPath2 = path.join(tmpDir, "friendcrm-sa.json");
   fs.writeFileSync(saPath2, fs.readFileSync(saPath));
   env.FIREBASE_SERVICE_ACCOUNT_PATH = saPath2;

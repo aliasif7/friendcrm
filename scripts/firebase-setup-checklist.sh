@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Link / document reuse of a DocAlert Firebase service-account JSON for Friend CRM.
+# Friend CRM Firebase setup checklist + optional service-account install.
 # Never prints secret file contents.
 set -euo pipefail
 
@@ -12,15 +12,16 @@ ENV_EXAMPLE="$API_DIR/.env.example"
 
 usage() {
   cat <<EOF
-Usage: $0 [/absolute/path/to/docalert-firebase-service-account.json]
+Usage: $0 [/absolute/path/to/friendcrm-firebase-service-account.json]
 
-Copies (or symlinks with --symlink) a DocAlert service-account JSON into
-  services/api/secrets/firebase-service-account.json
-and prints the .env lines to add. Does not print key material.
+Prints the founder Firebase checklist. With a path argument, copies (or
+symlinks with --symlink) a newly downloaded Friend CRM service-account JSON
+into services/api/secrets/firebase-service-account.json and prints .env lines.
+Does not print key material.
 
 Options:
   --symlink   Symlink instead of copy
-  --check     Only print the manual checklist (no file args required)
+  --check     Only print the checklist (default when no path given)
   -h, --help  Show this help
 EOF
 }
@@ -48,38 +49,33 @@ done
 
 print_checklist() {
   cat <<EOF
-Friend CRM ← DocAlert Firebase checklist
-========================================
-1. Firebase Console (SAME project as DocAlert):
-   - Add Android app package: com.friendcrm.friend_crm
-   - Add iOS app bundle:      com.friendcrm.friendCrm
-   - Download NEW google-services.json → apps/mobile/android/app/
-   - Download NEW GoogleService-Info.plist → apps/mobile/ios/Runner/
-   - Attach APNs key under the Friend CRM iOS app (Cloud Messaging)
-2. Do NOT copy DocAlert client config files (wrong package/bundle).
-3. Reuse DocAlert service account for the API (this script helps):
-   Target path: $TARGET
-4. In services/api/.env set ONE of:
+Friend CRM Firebase checklist
+=============================
+1. Create a NEW Firebase project named for Friend CRM (e.g. friendcrm)
+2. Add Android app package: com.friendcrm.friend_crm
+   → download google-services.json → apps/mobile/android/app/
+3. Add iOS app bundle:      com.friendcrm.friendCrm
+   → download GoogleService-Info.plist → apps/mobile/ios/Runner/
+4. Cloud Messaging → Friend CRM iOS app → upload existing APNs .p8
+   (same Key ID + Team ID from Apple Developer / App Store Connect)
+5. Project settings → Service accounts → Generate new private key
+   → save as: $TARGET
+6. In services/api/.env set ONE of:
    FIREBASE_SERVICE_ACCOUNT_PATH=./secrets/firebase-service-account.json
-   # or DocAlert-compatible:
-   # FIREBASE_PROJECT_ID=...
+   # or:
+   # FIREBASE_PROJECT_ID=<friendcrm-project-id>
    # GOOGLE_APPLICATION_CREDENTIALS=./secrets/firebase-service-account.json
    # or FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY (+ PROJECT_ID)
-5. Restart API; GET /healthz should show push.mode = firebase
-6. Full runbook: docs/firebase-setup.md
+7. Restart API; GET /healthz should show push.mode = firebase
+Full runbook: docs/firebase-setup.md
 EOF
 }
 
-if [[ "$CHECK_ONLY" -eq 1 ]]; then
+if [[ "$CHECK_ONLY" -eq 1 || -z "$SRC" ]]; then
   print_checklist
-  exit 0
-fi
-
-if [[ -z "$SRC" ]]; then
-  usage >&2
-  echo >&2
-  print_checklist >&2
-  exit 1
+  if [[ -z "$SRC" ]]; then
+    exit 0
+  fi
 fi
 
 if [[ ! -f "$SRC" ]]; then
@@ -104,7 +100,6 @@ then
 fi
 
 mkdir -p "$SECRETS_DIR"
-# Keep an empty .gitkeep so the directory exists; secrets themselves are ignored
 if [[ ! -f "$SECRETS_DIR/.gitkeep" ]]; then
   : > "$SECRETS_DIR/.gitkeep"
 fi
@@ -125,11 +120,11 @@ else
 fi
 
 echo
-echo "Add to $ENV_FILE (Friend CRM native):"
+echo "Add to $ENV_FILE:"
 echo "  FIREBASE_SERVICE_ACCOUNT_PATH=./secrets/firebase-service-account.json"
 echo
-echo "Or DocAlert-compatible aliases:"
-echo "  FIREBASE_PROJECT_ID=<your-project-id>"
+echo "Or path-alias style:"
+echo "  FIREBASE_PROJECT_ID=<your-friendcrm-project-id>"
 echo "  GOOGLE_APPLICATION_CREDENTIALS=./secrets/firebase-service-account.json"
 echo
 if [[ ! -f "$ENV_FILE" && -f "$ENV_EXAMPLE" ]]; then

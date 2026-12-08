@@ -25,8 +25,8 @@ let initAttempted = false;
  * Credential resolution (first match wins):
  * 1. FIREBASE_SERVICE_ACCOUNT_JSON — full service-account JSON string
  * 2. FIREBASE_SERVICE_ACCOUNT_PATH — path to JSON file
- * 3. GOOGLE_APPLICATION_CREDENTIALS — DocAlert-compatible path alias
- * 4. FIREBASE_PROJECT_ID + FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY — DocAlert inline
+ * 3. GOOGLE_APPLICATION_CREDENTIALS — path alias (common FCM layout)
+ * 4. FIREBASE_PROJECT_ID + FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY — inline
  */
 export function resolveFirebaseCredentialSource():
   | { kind: "json"; raw: string }
@@ -121,7 +121,7 @@ function ensureFirebase(): boolean {
       );
     } else {
       logger.warn(
-        "FCM not configured; push notifications will be stubbed. Set FIREBASE_SERVICE_ACCOUNT_PATH / _JSON, or DocAlert-compatible GOOGLE_APPLICATION_CREDENTIALS / FIREBASE_CLIENT_EMAIL+FIREBASE_PRIVATE_KEY (+ FIREBASE_PROJECT_ID). See docs/firebase-setup.md.",
+        "FCM not configured; push notifications will be stubbed. Set FIREBASE_SERVICE_ACCOUNT_PATH / _JSON, or GOOGLE_APPLICATION_CREDENTIALS / FIREBASE_CLIENT_EMAIL+FIREBASE_PRIVATE_KEY (+ FIREBASE_PROJECT_ID). See docs/firebase-setup.md.",
       );
     }
     return false;
