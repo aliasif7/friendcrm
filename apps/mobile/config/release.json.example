@@ -1,0 +1,4 @@
+{
+  "APP_ENV": "release",
+  "API_BASE_URL": "https://YOUR-PUBLIC-API.up.railway.app"
+}

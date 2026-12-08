@@ -23,6 +23,12 @@ node_modules/
 **/firebase-service-account.json
 *.pem
 
+# Mobile release/staging dart-define files (may contain host URLs)
+apps/mobile/config/release.json
+apps/mobile/config/staging.json
+apps/mobile/ios/ExportOptions.plist
+
+
 # IDE / OS
 .idea/
 .vscode/

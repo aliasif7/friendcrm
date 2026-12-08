@@ -1,0 +1,33 @@
+# Optional Fly.io scaffold for Friend CRM API (no secrets).
+# Copy to fly.toml after `fly apps create`, then set secrets via `fly secrets set`.
+# Prefer Railway for the first public host unless you already use Fly.
+# Docs: docs/api-hosting.md
+
+app = "friendcrm-api"
+primary_region = "iad"
+
+[build]
+  dockerfile = "services/api/Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  EMBED_WORKER = "true"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "30s"
+    method = "GET"
+    path = "/healthz"
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1

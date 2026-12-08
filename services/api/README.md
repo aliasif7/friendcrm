@@ -68,3 +68,7 @@ curl -X POST http://localhost:3000/v1/admin/run-due-notifications \
 | `npm run test:push-credentials` | Firebase credential resolution checks |
 
 Auth: email/password with JWT access + opaque refresh tokens. Password reset emails stub to logs unless SMTP/Resend is configured. FCM setup: repo `docs/firebase-setup.md`.
+
+## Hosting (public URL for TestFlight)
+
+The process binds `0.0.0.0:$PORT`. Production image: `services/api/Dockerfile` (build from repo root). Railway/Fly click-path without secrets: [`docs/api-hosting.md`](../../docs/api-hosting.md).

@@ -1,0 +1,73 @@
+# Fastlane skeleton for Friend CRM → TestFlight.
+# Requires Ali's Apple team, certs / ASC API key — see docs/testflight.md.
+# This lane will not upload without those secrets.
+
+default_platform(:ios)
+
+platform :ios do
+  desc "Build an App Store IPA (no upload). Uses config/release.json for API_BASE_URL."
+  lane :build_ipa do
+    mobile_root = File.expand_path("../..", __dir__)
+    config_rel = ENV.fetch("FRIENDCRM_DART_DEFINE_FILE", "config/release.json")
+    config_abs = File.expand_path(config_rel, mobile_root)
+    unless File.exist?(config_abs)
+      UI.user_error!(
+        "Missing #{config_abs}. Copy apps/mobile/config/release.json.example → release.json " \
+        "and set a public HTTPS API_BASE_URL (localhost will not work on device)."
+      )
+    end
+
+    Dir.chdir(mobile_root) do
+      sh("flutter", "pub", "get")
+      sh(
+        "flutter",
+        "build",
+        "ipa",
+        "--release",
+        "--dart-define-from-file=#{config_rel}",
+      )
+    end
+  end
+
+  desc "Build + upload to TestFlight (needs ASC API key + signing)."
+  lane :beta do
+    api_key_path = ENV["APP_STORE_CONNECT_API_KEY_PATH"]
+    api_key = nil
+    if api_key_path && File.exist?(api_key_path)
+      api_key = app_store_connect_api_key(
+        key_id: ENV.fetch("APP_STORE_CONNECT_API_KEY_ID"),
+        issuer_id: ENV.fetch("APP_STORE_CONNECT_ISSUER_ID"),
+        key_filepath: api_key_path,
+        duration: 1200,
+        in_house: false,
+      )
+    elsif ENV["APP_STORE_CONNECT_API_KEY_ID"] && ENV["APP_STORE_CONNECT_API_KEY_CONTENT"]
+      api_key = app_store_connect_api_key(
+        key_id: ENV.fetch("APP_STORE_CONNECT_API_KEY_ID"),
+        issuer_id: ENV.fetch("APP_STORE_CONNECT_ISSUER_ID"),
+        key_content: ENV.fetch("APP_STORE_CONNECT_API_KEY_CONTENT"),
+        is_key_content_base64: ENV["APP_STORE_CONNECT_API_KEY_IS_BASE64"] == "true",
+        duration: 1200,
+        in_house: false,
+      )
+    else
+      UI.user_error!(
+        "App Store Connect API key not configured. Set APP_STORE_CONNECT_API_KEY_ID, " \
+        "APP_STORE_CONNECT_ISSUER_ID, and either APP_STORE_CONNECT_API_KEY_PATH or " \
+        "APP_STORE_CONNECT_API_KEY_CONTENT. See docs/testflight.md."
+      )
+    end
+
+    build_ipa
+
+    ipa = Dir[File.expand_path("../../build/ios/ipa/*.ipa", __dir__)].first
+    UI.user_error!("No IPA found under apps/mobile/build/ios/ipa/") unless ipa
+
+    upload_to_testflight(
+      api_key: api_key,
+      ipa: ipa,
+      skip_waiting_for_build_processing: true,
+      changelog: ENV["TESTFLIGHT_CHANGELOG"] || "Friend CRM UI TestFlight build (push may be stubbed).",
+    )
+  end
+end

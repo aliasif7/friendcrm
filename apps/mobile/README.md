@@ -34,8 +34,11 @@ See the repo root [README](../../README.md). Typical:
 
 ```bash
 flutter pub get
-flutter run --dart-define=API_BASE=http://10.0.2.2:3000   # Android emulator → host
+flutter run --dart-define-from-file=config/dev.json                      # iOS simulator
+flutter run --dart-define-from-file=config/dev.android-emulator.json     # Android emulator
 ```
+
+TestFlight / release: copy `config/release.json.example` → `config/release.json` with a **public HTTPS** `API_BASE_URL`, then see [`docs/testflight.md`](../../docs/testflight.md). Firebase configs are optional for UI builds.
 
 ## Tests
 

@@ -1,0 +1,9 @@
+# Fill via env (never commit Apple IDs / team secrets).
+# See docs/testflight.md for required secrets.
+
+app_identifier("com.friendcrm.friendCrm")
+apple_id(ENV["APPLE_ID"]) # Apple ID email for App Store Connect
+team_id(ENV["APPLE_TEAM_ID"]) # 10-character Team ID
+
+# Optional if the ASC team differs from the Developer portal team:
+# itc_team_id(ENV["APP_STORE_CONNECT_TEAM_ID"])

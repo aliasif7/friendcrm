@@ -1,0 +1,104 @@
+# Skeleton: build (and optionally upload) an iOS TestFlight IPA.
+# Will not succeed until Ali configures Apple signing + ASC API key secrets.
+# Prefer local Xcode archive for the first UI TestFlight; enable this when CI secrets exist.
+#
+# Required GitHub Actions secrets — see docs/testflight.md:
+#   APPLE_TEAM_ID
+#   APP_STORE_CONNECT_API_KEY_ID
+#   APP_STORE_CONNECT_ISSUER_ID
+#   APP_STORE_CONNECT_API_KEY_CONTENT   (base64 .p8 contents) + set IS_BASE64=true
+#   API_BASE_URL                       (public HTTPS API; not localhost)
+# Optional:
+#   MATCH_* / certificate secrets if you switch off automatic signing
+#   APPLE_ID
+
+name: iOS TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Upload IPA to TestFlight after build"
+        type: boolean
+        default: false
+      api_base_url:
+        description: "Override API_BASE_URL (else use secret API_BASE_URL)"
+        required: false
+        type: string
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Write release dart-defines
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url || secrets.API_BASE_URL }}
+        run: |
+          if [ -z "$API_BASE_URL" ]; then
+            echo "::error::API_BASE_URL is required (workflow input or repository secret). localhost will not work on TestFlight devices."
+            exit 1
+          fi
+          case "$API_BASE_URL" in
+            http://localhost*|http://127.0.0.1*|http://10.0.2.2*)
+              echo "::error::API_BASE_URL=$API_BASE_URL is not reachable from a physical device / TestFlight."
+              exit 1
+              ;;
+          esac
+          printf '%s\n' "{" "  \"APP_ENV\": \"release\"," "  \"API_BASE_URL\": \"$API_BASE_URL\"" "}" > config/release.json
+          echo "Wrote config/release.json (URL redacted in logs)."
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      - name: Guard — Apple secrets present when uploading
+        if: ${{ inputs.upload }}
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+        run: |
+          missing=0
+          for v in APPLE_TEAM_ID APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_API_KEY_CONTENT; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Missing secret $v (required for TestFlight upload)."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Build IPA (no codesign team configured in-repo)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          echo "::warning::In-repo CI cannot finish signing without Ali's DEVELOPMENT_TEAM / certs."
+          echo "Set DEVELOPMENT_TEAM in Xcode or pass via xcodebuild once APPLE_TEAM_ID is known."
+          # Build the Flutter iOS release archive artifacts; full IPA export needs a team.
+          flutter build ios --release --no-codesign \
+            --dart-define-from-file=config/release.json
+
+      - name: Upload via Fastlane (optional)
+        if: ${{ inputs.upload }}
+        working-directory: apps/mobile/ios
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+          APP_STORE_CONNECT_API_KEY_IS_BASE64: "true"
+          FRIENDCRM_DART_DEFINE_FILE: config/release.json
+        run: |
+          echo "::error::Wire signing (Automatic team or Match) before enabling upload. See docs/testflight.md."
+          exit 1

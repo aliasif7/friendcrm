@@ -15,8 +15,12 @@ Product specs live outside this repo (PRD + builder brief). This README is the r
   apps/mobile/          # Flutter iOS + Android client
   services/api/         # Express REST API + due-notification worker
   docs/firebase-setup.md
+  docs/testflight.md    # iOS TestFlight UI build (Ali checklist)
+  docs/api-hosting.md   # Public API on Railway / Fly (no secrets)
   scripts/firebase-setup-checklist.sh
+  scripts/ios-testflight-build.sh
   docker-compose.yml    # Optional local Postgres
+  railway.toml          # Railway Dockerfile builder for the API
 ```
 
 ---
@@ -139,26 +143,33 @@ flutter pub get
 
 ### API base URL
 
-Pass `--dart-define=API_BASE_URL=...` when running:
+Prefer `--dart-define-from-file=` (see `apps/mobile/config/`):
 
-| Target | Typical URL |
-|--------|-------------|
-| Android emulator | `http://10.0.2.2:3000` (default in code) |
-| iOS simulator | `http://localhost:3000` |
-| Physical device | `http://<your-lan-ip>:3000` |
+| Target | Config / URL |
+|--------|----------------|
+| iOS simulator | `config/dev.json` → `http://localhost:3000` |
+| Android emulator | `config/dev.android-emulator.json` → `http://10.0.2.2:3000` |
+| Physical device (LAN) | `--dart-define=API_BASE_URL=http://<lan-ip>:3000` |
+| TestFlight / release | `config/release.json` → **public HTTPS** host (not localhost) |
 
 Examples:
 
 ```bash
-# Android emulator (default)
-flutter run
-
 # iOS simulator
-flutter run --dart-define=API_BASE_URL=http://localhost:3000
+flutter run --dart-define-from-file=config/dev.json
 
-# Physical device on LAN
+# Android emulator
+flutter run --dart-define-from-file=config/dev.android-emulator.json
+
+# Physical device on LAN (dev only)
 flutter run --dart-define=API_BASE_URL=http://192.168.1.20:3000
+
+# TestFlight IPA (requires public API — see docs/api-hosting.md + docs/testflight.md)
+cp config/release.json.example config/release.json   # edit API_BASE_URL
+./scripts/ios-testflight-build.sh
 ```
+
+**TestFlight devices cannot reach localhost.** Host the API (Railway/Fly) or accept UI-only offline behavior.
 
 ### Screens
 
@@ -200,6 +211,14 @@ Password-reset deep link scheme: `friendcrm://reset-password?token=...` (wire as
 
 ---
 
+### TestFlight (iOS UI)
+
+Full Ali checklist + secrets list: [`docs/testflight.md`](docs/testflight.md).  
+Public API host (Railway preferred): [`docs/api-hosting.md`](docs/api-hosting.md).  
+Bundle ID: `com.friendcrm.friendCrm`. Firebase configs are **not** required for UI TestFlight.
+
+---
+
 ## Blockers / not in this MVP build
 
 | Item | Status |
@@ -209,8 +228,9 @@ Password-reset deep link scheme: `friendcrm://reset-password?token=...` (wire as
 | Sign in with Apple | Not built (PRD Should) |
 | Sign in with Google | Not built (PRD Could) |
 | Email verification gate | Not required for MVP |
-| App Store / Play bundle IDs & branding | Working title **Friend CRM** / `com.friendcrm` |
-| Hosted staging/prod deploy | Local/dev only in this PR |
+| App Store / Play branding | Working title **Friend CRM**; iOS bundle `com.friendcrm.friendCrm` |
+| Hosted staging/prod API | Scaffolded (`Dockerfile` + `railway.toml` + docs); Ali deploys with secrets in host UI |
+| TestFlight upload | In-repo build/docs/Fastlane/CI skeleton; upload needs Ali’s Apple team + ASC API key |
 
 ---
 
