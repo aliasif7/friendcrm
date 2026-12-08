@@ -38,7 +38,13 @@ flutter run --dart-define-from-file=config/dev.json                      # iOS s
 flutter run --dart-define-from-file=config/dev.android-emulator.json     # Android emulator
 ```
 
-TestFlight / release: copy `config/release.json.example` → `config/release.json` with a **public HTTPS** `API_BASE_URL`, then see [`docs/testflight.md`](../../docs/testflight.md). Firebase configs are optional for UI builds.
+TestFlight / release: copy `config/release.json.example` → `config/release.json` with a **public HTTPS** `API_BASE_URL`, then see [`docs/testflight.md`](../../docs/testflight.md). Firebase **plist** configs are optional for UI builds, but iOS still needs CocoaPods:
+
+```bash
+cd ios && pod install && open Runner.xcworkspace
+```
+
+See [`ios/README.md`](ios/README.md). Missing pods → `Module 'firebase_core' not found`.
 
 ## Tests
 

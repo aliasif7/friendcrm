@@ -215,7 +215,12 @@ Password-reset deep link scheme: `friendcrm://reset-password?token=...` (wire as
 
 Full Ali checklist + secrets list: [`docs/testflight.md`](docs/testflight.md).  
 Public API host (Railway preferred): [`docs/api-hosting.md`](docs/api-hosting.md).  
-Bundle ID: `com.friendcrm.friendCrm`. Firebase configs are **not** required for UI TestFlight.
+Bundle ID: `com.friendcrm.friendCrm`. Real `GoogleService-Info.plist` is **not** required for UI TestFlight, but CocoaPods **is**:
+
+```bash
+cd apps/mobile && flutter pub get && cd ios && pod install
+open Runner.xcworkspace   # not .xcodeproj — fixes Module 'firebase_core' not found
+```
 
 ---
 

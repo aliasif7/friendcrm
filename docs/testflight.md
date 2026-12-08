@@ -15,6 +15,7 @@ Goal: install Friend CRM on iPhones via TestFlight for **UI testing**. Push / FC
 | Entitlements | `Runner/Runner.entitlements` (empty — no `aps-environment` yet) |
 | Export compliance | `ITSAppUsesNonExemptEncryption = false` in Info.plist |
 | Firebase optional | No `GoogleService-Info.plist` required; `PushService` no-ops |
+| CocoaPods / FlutterFire | `ios/Podfile` (`platform :ios, '15.0'`, `use_frameworks! :linkage => :static`); Pods xcconfigs included |
 | Release API URL | `--dart-define-from-file=config/release.json` (`API_BASE_URL` + `APP_ENV`) |
 | Fastlane skeleton | `apps/mobile/ios/fastlane` (`build_ipa`, `beta`) |
 | CI skeleton | `.github/workflows/ios-testflight.yml` (manual; needs secrets) |
@@ -44,18 +45,28 @@ Goal: install Friend CRM on iPhones via TestFlight for **UI testing**. Push / FC
 4. **App Store Connect** → **My Apps** → **+** → New App  
    - Platform iOS · Name Friend CRM · Bundle ID `com.friendcrm.friendCrm` · SKU e.g. `friendcrm-ios`
 5. **Privacy / compliance** — Info.plist already declares non-exempt encryption = false (standard HTTPS).
-6. **Archive (recommended first path — no CI secrets)**  
+6. **Install iOS pods (required once / after plugin changes)** — fixes `Module 'firebase_core' not found`:
+   ```bash
+   cd apps/mobile
+   flutter pub get
+   cd ios
+   pod install
+   ```
+   Always open **`ios/Runner.xcworkspace`** (never `Runner.xcodeproj` alone).  
+   Real `GoogleService-Info.plist` is **not** required for Archive; push stays stubbed until Firebase is wired.
+7. **Archive (recommended first path — no CI secrets)**  
    ```bash
    cd apps/mobile
    cp config/release.json.example config/release.json
    # set API_BASE_URL to your public HTTPS API (see API checklist below)
    flutter pub get
+   cd ios && pod install && cd ..
    flutter build ipa --release --dart-define-from-file=config/release.json
    # or: open ios/Runner.xcworkspace → Product → Archive → Distribute → App Store Connect
    ```
    Helper: `./scripts/ios-testflight-build.sh`
-7. **TestFlight** — wait for processing → add internal testers → install on device.
-8. **Optional automation** — create App Store Connect **Users and Access → Integrations → App Store Connect API** key (`.p8` + Key ID + Issuer ID). Store as secrets (table below); then `cd apps/mobile/ios && fastlane beta`.
+8. **TestFlight** — wait for processing → add internal testers → install on device.
+9. **Optional automation** — create App Store Connect **Users and Access → Integrations → App Store Connect API** key (`.p8` + Key ID + Issuer ID). Store as secrets (table below); then `cd apps/mobile/ios && fastlane beta`.
 
 ### Required secrets (local env / GitHub Actions / Fastlane)
 
@@ -127,8 +138,18 @@ flutter build ipa --dart-define-from-file=config/release.json
 ## Firebase / push (optional for this goal)
 
 - Do **not** block TestFlight on `GoogleService-Info.plist`.
+- FlutterFire pods (`firebase_core`, `firebase_messaging`) **must** still be installed via CocoaPods so Xcode can compile `GeneratedPluginRegistrant.m`. That is compile-time only; runtime init no-ops without the plist.
 - App runs UI without Firebase files; Settings → Enable push explains when FCM is missing.
 - Wire push later via [`firebase-setup.md`](./firebase-setup.md).
+
+### Troubleshoot: `Module 'firebase_core' not found`
+
+| Cause | Fix |
+|-------|-----|
+| Missing / stale Pods | `cd apps/mobile && flutter pub get && cd ios && pod install` |
+| Opened `.xcodeproj` | Close it; open **`Runner.xcworkspace`** |
+| Stale DerivedData | Xcode → Product → Clean Build Folder; delete `ios/Pods` + `ios/Podfile.lock` then `pod install` again |
+| Expected `GoogleService-Info.plist` | Not required for UI Archive — do not block on Firebase Console |
 
 ---
 

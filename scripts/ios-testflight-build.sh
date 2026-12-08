@@ -33,9 +33,27 @@ fi
 
 cd "$MOBILE"
 flutter pub get
+
+# Ensure CocoaPods installs FlutterFire (firebase_core) before Archive / IPA.
+# Missing this step → Module 'firebase_core' not found in GeneratedPluginRegistrant.m
+if [[ ! -f ios/Podfile ]]; then
+  echo "ERROR: ios/Podfile missing — cannot install firebase_core / other plugins."
+  exit 1
+fi
+(
+  cd ios
+  if command -v pod >/dev/null 2>&1; then
+    pod install
+  else
+    echo "WARNING: CocoaPods (pod) not on PATH. flutter build ipa will try to install pods."
+  fi
+)
+
+# No GoogleService-Info.plist required for UI TestFlight (push stubbed).
 flutter build ipa --release --dart-define-from-file=config/release.json
 
 echo
 echo "IPA (if signing succeeded): $MOBILE/build/ios/ipa/"
+echo "If archiving in Xcode: open $MOBILE/ios/Runner.xcworkspace (not .xcodeproj)"
 echo "Next: upload with Xcode Organizer or cd ios && fastlane beta"
 echo "Checklist: docs/testflight.md"
