@@ -1,7 +1,7 @@
 name: friend_crm
 description: Friend CRM — personal relationship cadence tracker
 publish_to: "none"
-version: 1.0.0+4
+version: 1.0.0+5
 
 environment:
   sdk: ^3.10.1

@@ -141,7 +141,18 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
           if (c != null)
             IconButton(
               icon: const Icon(Icons.edit_outlined),
-              onPressed: () => context.push('/contacts/${c.id}/edit'),
+              onPressed: () async {
+                // Edit is a nested route; this State stays mounted underneath.
+                // Reload after return so cadenceDays / chips are not stale.
+                final updated = await context.push<Contact>(
+                  '/contacts/${widget.contactId}/edit',
+                );
+                if (!mounted) return;
+                if (updated != null) {
+                  setState(() => _contact = updated);
+                }
+                await _reload();
+              },
             ),
         ],
       ),

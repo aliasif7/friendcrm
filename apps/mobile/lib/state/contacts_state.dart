@@ -72,9 +72,63 @@ class ContactsState extends ChangeNotifier {
         .toList();
   }
 
+  List<Contact> _replaceOrPrepend(List<Contact> list, Contact contact) {
+    final out = <Contact>[];
+    var found = false;
+    for (final c in list) {
+      if (c.id == contact.id) {
+        out.add(contact);
+        found = true;
+      } else {
+        out.add(c);
+      }
+    }
+    if (!found) out.insert(0, contact);
+    return out;
+  }
+
+  List<Contact> _withoutId(List<Contact> list, String id) =>
+      list.where((c) => c.id != id).toList();
+
+  /// Immediately patch list/home caches so tiles show new cadenceDays before refetch.
+  void upsertContact(Contact contact) {
+    if (contact.archivedAt != null) {
+      active = _withoutId(active, contact.id);
+      archived = _replaceOrPrepend(_withoutId(archived, contact.id), contact);
+    } else {
+      archived = _withoutId(archived, contact.id);
+      active = _replaceOrPrepend(_withoutId(active, contact.id), contact);
+    }
+
+    // Rebuild Home buckets from current lists + updated contact membership.
+    final overdue = _withoutId(home.overdue, contact.id);
+    final due = _withoutId(home.due, contact.id);
+    final upcoming = _withoutId(home.upcoming, contact.id);
+    if (contact.archivedAt == null) {
+      switch (contact.homeBucket) {
+        case 'overdue':
+          overdue.insert(0, contact);
+        case 'due':
+          due.insert(0, contact);
+        case 'upcoming':
+          upcoming.insert(0, contact);
+      }
+    }
+
+    home = HomeBuckets(
+      overdue: overdue,
+      due: due,
+      upcoming: upcoming,
+      activeCount: home.activeCount,
+      okCount: home.okCount,
+    );
+    notifyListeners();
+  }
+
   Future<Contact> createContact(Map<String, dynamic> body) async {
     final json = await _client.request('POST', '/contacts', body: body);
     final contact = Contact.fromJson(json['contact'] as Map<String, dynamic>);
+    upsertContact(contact);
     await Future.wait([refreshHome(), refreshContacts()]);
     return contact;
   }
@@ -82,6 +136,7 @@ class ContactsState extends ChangeNotifier {
   Future<Contact> updateContact(String id, Map<String, dynamic> body) async {
     final json = await _client.request('PATCH', '/contacts/$id', body: body);
     final contact = Contact.fromJson(json['contact'] as Map<String, dynamic>);
+    upsertContact(contact);
     await Future.wait([refreshHome(), refreshContacts()]);
     return contact;
   }
@@ -93,6 +148,7 @@ class ContactsState extends ChangeNotifier {
       body: {if (note != null && note.isNotEmpty) 'note': note},
     );
     final contact = Contact.fromJson(json['contact'] as Map<String, dynamic>);
+    upsertContact(contact);
     await Future.wait([refreshHome(), refreshContacts()]);
     return contact;
   }
@@ -104,6 +160,7 @@ class ContactsState extends ChangeNotifier {
       body: {'days': days},
     );
     final contact = Contact.fromJson(json['contact'] as Map<String, dynamic>);
+    upsertContact(contact);
     await Future.wait([refreshHome(), refreshContacts()]);
     return contact;
   }
@@ -111,6 +168,7 @@ class ContactsState extends ChangeNotifier {
   Future<Contact> archive(String id) async {
     final json = await _client.request('POST', '/contacts/$id/archive');
     final contact = Contact.fromJson(json['contact'] as Map<String, dynamic>);
+    upsertContact(contact);
     await Future.wait([
       refreshHome(),
       refreshContacts(),
@@ -122,6 +180,7 @@ class ContactsState extends ChangeNotifier {
   Future<Contact> restore(String id) async {
     final json = await _client.request('POST', '/contacts/$id/restore');
     final contact = Contact.fromJson(json['contact'] as Map<String, dynamic>);
+    upsertContact(contact);
     await Future.wait([
       refreshHome(),
       refreshContacts(),

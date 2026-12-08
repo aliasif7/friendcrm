@@ -122,8 +122,13 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
         contact = await state.updateContact(widget.contactId!, body);
       }
       if (!mounted) return;
-      // Replace stack so Home/Contacts tabs don't keep a stale form route.
-      context.go('/contacts/${contact.id}');
+      // Prefer pop so the parent detail route can apply the returned Contact
+      // (nested edit keeps DetailState mounted — go() alone leaves stale chips).
+      if (context.canPop()) {
+        context.pop(contact);
+      } else {
+        context.go('/contacts/${contact.id}');
+      }
     } on ApiException catch (e) {
       setState(() => _error = e.message);
     } catch (e) {

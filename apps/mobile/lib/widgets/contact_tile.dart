@@ -61,11 +61,18 @@ class ContactTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final due = contact.nextDueAt;
-    final subtitle = contact.howYouKnowThem?.isNotEmpty == true
-        ? contact.howYouKnowThem!
-        : (due != null
-            ? 'Due ${DateFormat.MMMd().format(due.toLocal())}'
-            : 'No cadence');
+    final parts = <String>[];
+    if (contact.cadenceDays != null) {
+      parts.add('Every ${contact.cadenceDays}d');
+    }
+    if (contact.howYouKnowThem?.isNotEmpty == true) {
+      parts.add(contact.howYouKnowThem!);
+    } else if (due != null) {
+      parts.add('Due ${DateFormat.MMMd().format(due.toLocal())}');
+    } else if (contact.cadenceDays == null) {
+      parts.add('No cadence');
+    }
+    final subtitle = parts.join(' · ');
 
     return ListTile(
       onTap: onTap,
