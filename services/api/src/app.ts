@@ -12,6 +12,7 @@ import homeRoutes from "./routes/home";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { runDueNotificationsJob } from "./jobs/dueNotifications";
 import { requireAuth } from "./middleware/auth";
+import { getPushMode } from "./services/push";
 
 export function createApp() {
   const app = express();
@@ -33,7 +34,11 @@ export function createApp() {
   );
 
   app.get("/healthz", (_req, res) => {
-    res.json({ ok: true, service: "friendcrm-api" });
+    res.json({
+      ok: true,
+      service: "friendcrm-api",
+      push: { mode: getPushMode() },
+    });
   });
 
   app.use("/v1/auth", authRoutes);

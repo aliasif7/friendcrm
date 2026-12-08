@@ -8,15 +8,20 @@ node_modules/
 .flutter-plugins
 .flutter-plugins-dependencies
 
-# Env / secrets
+# Env / secrets (never commit real Firebase or service-account material)
 .env
 .env.local
+.env.*.local
 **/.env
 !**/.env.example
+**/secrets/*
+!**/secrets/.gitkeep
 **/google-services.json
 **/GoogleService-Info.plist
 **/firebase_options.dart
 **/service-account*.json
+**/firebase-service-account.json
+*.pem
 
 # IDE / OS
 .idea/

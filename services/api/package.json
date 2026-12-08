@@ -16,7 +16,8 @@
     "prisma:migrate:dev": "prisma migrate dev",
     "db:push": "prisma db push",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test:cadence": "tsx src/lib/cadence.test.ts"
+    "test:cadence": "tsx src/lib/cadence.test.ts",
+    "test:push-credentials": "tsx src/services/pushCredentials.test.ts"
   },
   "engines": {
     "node": ">=20"
