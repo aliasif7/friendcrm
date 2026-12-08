@@ -88,11 +88,11 @@ Never commit `.p8`, provisioning profiles, or real `release.json` with productio
 
 ## Ali checklist — API host (strongly recommended)
 
-Without a public API, Welcome/Sign-in UI still launches, but login/signup/home will fail on device.
+Without a public API, Welcome/Sign-in UI still launches, but login/signup/home will fail on device (Settings may show `api.friendcrm.invalid`).
 
-1. Deploy API + Postgres per [`api-hosting.md`](./api-hosting.md) (Railway click-path).
+1. Deploy API + Postgres per [`api-hosting.md`](./api-hosting.md) (Railway click-path — paste JWT secrets only into Railway Variables).
 2. Confirm `GET https://<domain>/healthz` → `ok: true` (`push.mode` may be `stubbed`).
-3. Write `apps/mobile/config/release.json` (gitignored pattern — copy from example):
+3. Write `apps/mobile/config/release.json` (gitignored by default — copy from example):
 
    ```json
    {
@@ -101,8 +101,10 @@ Without a public API, Welcome/Sign-in UI still launches, but login/signup/home w
    }
    ```
 
-4. Rebuild IPA so the URL is compiled in (`String.fromEnvironment`). Settings shows `API · release · <url>` for sanity checks.
-5. **Do not** use `http://localhost:3000` or `http://10.0.2.2:3000` in release — they are unreachable from TestFlight devices.
+   Public `*.up.railway.app` URLs are OK to force-commit (`git add -f`) if you want the next Archive to pick them up without local edits. Never put JWT/DB secrets in that file.
+4. Confirm `apps/mobile/pubspec.yaml` build number is bumped (e.g. `1.0.0+3`) for the next TestFlight binary.
+5. Rebuild IPA so the URL is compiled in (`String.fromEnvironment`). Settings shows `API · release · <url>` for sanity checks.
+6. **Do not** use `http://localhost:3000`, `http://10.0.2.2:3000`, or leave `API_BASE_URL` unset in release — devices hit `api.friendcrm.invalid`.
 
 LAN IP (`http://192.168.x.x:3000`) works only on the same Wi-Fi and needs ATS exceptions for cleartext; prefer HTTPS Railway/Fly for TestFlight.
 

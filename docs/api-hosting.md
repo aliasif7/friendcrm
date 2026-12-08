@@ -21,42 +21,50 @@ Pattern mirrors DocAlert’s `docs/railway-deploy.md` + root `railway.toml`, but
 |------|------|
 | [`services/api/Dockerfile`](../services/api/Dockerfile) | Node 20 image: `prisma migrate deploy` → `node dist/index.js` |
 | [`railway.toml`](../railway.toml) | Dockerfile builder + `/healthz` healthcheck |
+| [`.dockerignore`](../.dockerignore) | Keeps build context to `services/api` (+ lockfiles) |
 | [`services/api/.env.example`](../services/api/.env.example) | Env names only |
 
-### Exact click-path (Ali)
+### Exact click-path (Ali) — preferred when no agent token
 
-1. Open [https://railway.app](https://railway.app) → sign in with GitHub.
+1. Open [https://railway.app](https://railway.app) → sign in with GitHub (`aliasif7`).
 2. **New Project** → **Deploy from GitHub repo** → select **`aliasif7/friendcrm`**.
-3. **+ New** → **Database** → **Add PostgreSQL**. Wait until healthy.
-4. Select the **GitHub-deployed** API service (not Postgres).
+   - If Railway asks for GitHub App access, grant **`aliasif7/friendcrm`**.
+3. **+ New** → **Database** → **Add PostgreSQL**. Wait until the plugin is **Healthy**.
+4. Select the **GitHub-deployed** API service (not Postgres). Rename it e.g. `friendcrm-api` if you want.
 5. **Settings** → **Source**:
    - Repo: `aliasif7/friendcrm`
-   - Branch: `main` (or this PR’s branch while testing)
-   - **Root Directory**: leave **empty** (monorepo root — required for `railway.toml`)
+   - Branch: `main` after merge, or `cursor/testflight-ui-build-44b2` while testing this PR
+   - **Root Directory**: leave **empty** (monorepo root — required for `railway.toml` + `.dockerignore`)
 6. **Settings** → **Build**:
    - **Builder**: Dockerfile
    - **Dockerfile path**: `services/api/Dockerfile`
 7. **Settings** → **Deploy** → **Custom Start Command**: **leave empty** (image `CMD` already migrates + starts).
-8. **Settings** → **Networking** → **Generate Domain** → copy the HTTPS URL.
-9. **Variables** on the API service (never commit these):
+8. **Settings** → **Networking** → **Generate Domain** → copy the HTTPS URL (e.g. `https://….up.railway.app`).
+9. **Variables** on the API service (Railway UI → **Variables**). Paste / generate these **only in Railway** — never in chat, git, or screenshots:
 
-| Variable | Required | Notes |
-|----------|----------|-------|
-| `DATABASE_URL` | **Yes** | Variable Reference → Postgres → `DATABASE_URL` |
-| `JWT_ACCESS_SECRET` | **Yes** | `openssl rand -base64 48` |
-| `JWT_REFRESH_SECRET` | **Yes** | Different from access secret |
+| Variable | Required | What Ali pastes / selects |
+|----------|----------|---------------------------|
+| `DATABASE_URL` | **Yes** | **Add variable** → **Add reference** → Postgres plugin → `DATABASE_URL` (do not type a password) |
+| `JWT_ACCESS_SECRET` | **Yes** | Output of local `openssl rand -base64 48` |
+| `JWT_REFRESH_SECRET` | **Yes** | A **second**, different `openssl rand -base64 48` |
 | `NODE_ENV` | Recommended | `production` |
 | `CORS_ORIGIN` | Recommended | `*` for early mobile testing |
-| `PUBLIC_API_URL` | Recommended | Same as the Railway HTTPS domain |
+| `PUBLIC_API_URL` | Recommended | Exact HTTPS origin from step 8 (no trailing slash) |
 | `PORT` | No | Railway injects automatically |
 | `EMBED_WORKER` | No | Default `true` |
 | Firebase / SMTP vars | No | Leave unset → push/email stay stubbed |
 
-10. Deploy → green.
-11. Smoke: `GET https://<domain>/healthz` → `{ "ok": true, "push": { "mode": "stubbed" }, ... }`.
-12. Point mobile release config at that URL (see [`testflight.md`](./testflight.md)).
+10. Trigger **Deploy** (or push to the tracked branch) → wait for green + healthcheck.
+11. Smoke (from any machine):
 
-### Minimal production set
+    ```bash
+    curl -sS https://<your-domain>/healthz
+    # expect: {"ok":true,"service":"friendcrm-api","push":{"mode":"stubbed"}}
+    ```
+
+12. Point mobile release config at that URL (see [`testflight.md`](./testflight.md)), bump build number, Archive / upload.
+
+### Minimal production set (Railway Variables editor)
 
 ```text
 NODE_ENV=production
@@ -66,6 +74,40 @@ JWT_REFRESH_SECRET=<openssl rand -base64 48>
 CORS_ORIGIN=*
 PUBLIC_API_URL=https://<your-railway-domain>
 ```
+
+### Optional: agent / CLI deploy (`RAILWAY_TOKEN`)
+
+Cloud agents **cannot** finish a CLI deploy without Ali’s token. Prefer the click-path above.
+
+If you want an agent to finish deploy next time:
+
+1. Railway → **Account Settings** → **Tokens** → create a token with project deploy access.
+2. Add secret name **`RAILWAY_TOKEN`** on the Cursor Cloud Agent environment:  
+   [Friend CRM environment](https://cursor.com/dashboard/cloud-agents/environments/e/ddb3a4a1-f279-11f1-b7dd-16e7ca6d3c6c) → Secrets (do **not** paste the value into chat).
+3. Re-run the Railway deploy agent; it will use `npx @railway/cli` + `scripts/railway-api-deploy.sh`.
+
+Helper (no secrets printed):
+
+```bash
+# After RAILWAY_TOKEN is in the environment, from repo root:
+./scripts/railway-api-deploy.sh
+```
+
+### After the HTTPS URL is live
+
+1. Confirm `GET /healthz` returns `ok: true`.
+2. Write `apps/mobile/config/release.json` (normally gitignored):
+
+   ```json
+   {
+     "APP_ENV": "release",
+     "API_BASE_URL": "https://<your-railway-domain>"
+   }
+   ```
+
+   A **public** Railway `*.up.railway.app` origin is fine to commit if the team wants it in-repo (`git add -f apps/mobile/config/release.json`). Never commit JWT/DB secrets there — only `APP_ENV` + `API_BASE_URL`.
+3. Bump `apps/mobile/pubspec.yaml` build number (`1.0.0+N`) before the next TestFlight IPA.
+4. Rebuild / upload per [`testflight.md`](./testflight.md).
 
 ### Local Docker check (optional)
 
@@ -104,9 +146,9 @@ Prefer Railway unless you already operate Fly.
 | Symptom | Check |
 |---------|--------|
 | Build can’t find Dockerfile | Root Directory empty; path `services/api/Dockerfile` |
-| Boot fails on `npm start` | Clear Custom Start Command; use image `CMD` |
-| Migrate errors | Postgres linked; `DATABASE_URL` on API service |
-| Healthz down | Wrong `PORT` binding — API listens on `0.0.0.0` |
-| App on TestFlight can’t login | `API_BASE_URL` in the IPA must be this HTTPS host, not localhost |
+| Boot fails on `npm start` / missing `prisma` | Clear Custom Start Command; use image `CMD`; `prisma` must be a **production** dependency |
+| Migrate errors | Postgres linked; `DATABASE_URL` reference on API service |
+| Healthz down | Wrong `PORT` binding — API listens on `0.0.0.0`; wait for migrate |
+| App on TestFlight can’t login | `API_BASE_URL` in the IPA must be this HTTPS host, not localhost / `api.friendcrm.invalid` |
 
 Do **not** commit `.env`, service-account JSON, or real JWT secrets.

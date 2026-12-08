@@ -1,12 +1,13 @@
 # Railway service config for the Friend CRM API.
 # In the Railway dashboard: leave Root Directory empty (repo root)
-# so this file and services/api/Dockerfile resolve correctly.
+# so this file, .dockerignore, and services/api/Dockerfile resolve correctly.
 # Do not put secrets here — set them in the Railway Variables UI.
-# Full click-path: docs/api-hosting.md
+# Full click-path + Ali paste list: docs/api-hosting.md
 
 [build]
 builder = "DOCKERFILE"
 dockerfilePath = "services/api/Dockerfile"
+watchPatterns = ["services/api/**", "railway.toml", ".dockerignore"]
 
 [deploy]
 healthcheckPath = "/healthz"

@@ -37,6 +37,7 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
+# prisma is a production dependency so `migrate deploy` works without downloading at boot.
 COPY services/api/package.json services/api/package-lock.json ./
 RUN npm ci --omit=dev
 
