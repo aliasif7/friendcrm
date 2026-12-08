@@ -54,7 +54,8 @@ Goal: install Friend CRM on iPhones via TestFlight for **UI testing**. Push / FC
    ```
    Always open **`ios/Runner.xcworkspace`** (never `Runner.xcodeproj` alone).  
    Real `GoogleService-Info.plist` is **not** required for Archive; push stays stubbed until Firebase is wired.
-7. **Archive (recommended first path — no CI secrets)**  
+7. **Confirm AppIcon before Archive** — Xcode → Runner → **Assets → AppIcon** must preview the mint Friend CRM icon (incl. 1024). If you still see empty/Flutter blue, `git pull` and Clean Build Folder. Organizer should say **Friend CRM** (build from `pubspec` `+N`), not a blue-compass **Runner**.
+8. **Archive (recommended first path — no CI secrets)**  
    ```bash
    cd apps/mobile
    cp config/release.json.example config/release.json
@@ -65,8 +66,8 @@ Goal: install Friend CRM on iPhones via TestFlight for **UI testing**. Push / FC
    # or: open ios/Runner.xcworkspace → Product → Archive → Distribute → App Store Connect
    ```
    Helper: `./scripts/ios-testflight-build.sh`
-8. **TestFlight** — wait for processing → add internal testers → install on device.
-9. **Optional automation** — create App Store Connect **Users and Access → Integrations → App Store Connect API** key (`.p8` + Key ID + Issuer ID). Store as secrets (table below); then `cd apps/mobile/ios && fastlane beta`.
+9. **TestFlight** — wait for processing → add internal testers → install on device.
+10. **Optional automation** — create App Store Connect **Users and Access → Integrations → App Store Connect API** key (`.p8` + Key ID + Issuer ID). Store as secrets (table below); then `cd apps/mobile/ios && fastlane beta`.
 
 ### Required secrets (local env / GitHub Actions / Fastlane)
 
