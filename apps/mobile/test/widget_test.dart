@@ -29,6 +29,27 @@ void main() {
     expect(contact.isArchived, isFalse);
   });
 
+  test('HomeBuckets.fromJson uses activeCount for empty-state', () {
+    final emptyNudge = HomeBuckets.fromJson({
+      'overdue': [],
+      'due': [],
+      'upcoming': [],
+      'activeCount': 2,
+      'okCount': 1,
+    });
+    expect(emptyNudge.bucketsEmpty, isTrue);
+    expect(emptyNudge.hasAnyContacts, isTrue);
+    expect(emptyNudge.activeCount, 2);
+    expect(emptyNudge.okCount, 1);
+
+    final trulyEmpty = HomeBuckets.fromJson({
+      'overdue': [],
+      'due': [],
+      'upcoming': [],
+    });
+    expect(trulyEmpty.hasAnyContacts, isFalse);
+  });
+
   test('cadence presets match API contract', () {
     expect(kCadencePresets['weekly'], 7);
     expect(kCadencePresets['biweekly'], 14);

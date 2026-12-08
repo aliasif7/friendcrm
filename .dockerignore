@@ -1,0 +1,17 @@
+# Keep Railway / Docker build context lean (build from monorepo root).
+.git
+.github
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/dist
+**/build
+**/.dart_tool
+**/secrets/*
+!**/secrets/.gitkeep
+apps/mobile
+docs
+media
+*.md
+!services/api/README.md

@@ -1,7 +1,7 @@
 name: friend_crm
 description: Friend CRM — personal relationship cadence tracker
 publish_to: "none"
-version: 1.0.0+1
+version: 1.0.0+5
 
 environment:
   sdk: ^3.10.1
@@ -24,6 +24,15 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.3
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/icon/app_icon.png
+  remove_alpha_ios: true
+  # Regenerate after replacing assets/icon/app_icon.png:
+  #   dart run flutter_launcher_icons
 
 flutter:
   uses-material-design: true

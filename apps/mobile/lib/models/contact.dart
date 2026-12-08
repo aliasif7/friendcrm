@@ -95,21 +95,42 @@ class HomeBuckets {
     required this.overdue,
     required this.due,
     required this.upcoming,
+    this.activeCount = 0,
+    this.okCount = 0,
   });
 
   final List<Contact> overdue;
   final List<Contact> due;
   final List<Contact> upcoming;
 
+  /// Non-archived contacts (any cadence). Drives first-contact empty state.
+  final int activeCount;
+
+  /// Cadenced contacts that are warm / not due within 7 days (not listed on Home).
+  final int okCount;
+
+  bool get bucketsEmpty =>
+      overdue.isEmpty && due.isEmpty && upcoming.isEmpty;
+
+  bool get hasAnyContacts => activeCount > 0;
+
   factory HomeBuckets.fromJson(Map<String, dynamic> json) {
     List<Contact> list(String key) =>
         ((json[key] as List?) ?? [])
             .map((e) => Contact.fromJson(e as Map<String, dynamic>))
             .toList();
+    int asInt(dynamic v) {
+      if (v is int) return v;
+      if (v is num) return v.toInt();
+      return int.tryParse('$v') ?? 0;
+    }
+
     return HomeBuckets(
       overdue: list('overdue'),
       due: list('due'),
       upcoming: list('upcoming'),
+      activeCount: asInt(json['activeCount']),
+      okCount: asInt(json['okCount']),
     );
   }
 }

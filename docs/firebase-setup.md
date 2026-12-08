@@ -103,9 +103,11 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000
 
 ### iOS notes
 
-- Enable **Push Notifications** and **Background Modes → Remote notifications** on the Runner target (Info.plist already lists `remote-notification`).
-- Add `aps-environment` entitlements (development / production) before device / TestFlight testing.
-- `GoogleService-Info.plist` must be in **Copy Bundle Resources**.
+- CocoaPods is required even when push is stubbed: `cd apps/mobile && flutter pub get && cd ios && pod install`, then open **`Runner.xcworkspace`**. See `apps/mobile/ios/Podfile` / `apps/mobile/ios/README.md`. Without pods, Archive fails with `Module 'firebase_core' not found`.
+- Real **`GoogleService-Info.plist` is optional for UI / TestFlight Archive** — only needed for live FCM. Keep using the `.example` until Firebase Console configs exist.
+- When enabling real push: Enable **Push Notifications** and **Background Modes → Remote notifications** on the Runner target (Info.plist already lists `remote-notification`).
+- Add `aps-environment` entitlements (development / production) before device push testing.
+- Real `GoogleService-Info.plist` must be in **Copy Bundle Resources** (only when you add the real file).
 - Physical device recommended for real APNs delivery.
 - Placeholder: `apps/mobile/ios/Runner/GoogleService-Info.plist.example` (bundle `com.friendcrm.friendCrm`).
 
