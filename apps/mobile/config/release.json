@@ -1,0 +1,4 @@
+{
+  "APP_ENV": "release",
+  "API_BASE_URL": "https://friendcrm-production.up.railway.app"
+}
