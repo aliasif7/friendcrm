@@ -93,11 +93,9 @@ router.post(
     const lastContactedAt = body.lastContactedAt ? new Date(body.lastContactedAt) : null;
     const cadenceDays = body.cadenceDays ?? null;
 
-    // Placeholder createdAt ≈ now for due computation on create
     const nextDueAt = computeNextDueAt({
       cadenceDays,
       lastContactedAt,
-      createdAt: now,
       timezone,
       now,
     });
@@ -156,7 +154,6 @@ router.patch(
     const nextDueAt = computeNextDueAt({
       cadenceDays,
       lastContactedAt,
-      createdAt: existing.createdAt,
       timezone,
     });
 
@@ -213,7 +210,6 @@ router.post(
     const nextDueAt = computeNextDueAt({
       cadenceDays: existing.cadenceDays,
       lastContactedAt: existing.lastContactedAt,
-      createdAt: existing.createdAt,
       timezone,
     });
 
@@ -259,7 +255,6 @@ router.post(
     const nextDueAt = computeNextDueAt({
       cadenceDays: existing.cadenceDays,
       lastContactedAt: contactedAt,
-      createdAt: existing.createdAt,
       timezone,
       now: contactedAt,
     });

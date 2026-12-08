@@ -51,7 +51,7 @@ router.delete(
   "/",
   asyncHandler(async (req, res) => {
     const userId = (req as AuthedRequest).userId;
-    // Immediate hard cascade delete for MVP
+    // PRD: immediate hard cascade (contacts, events, tokens). No soft-delete hold.
     await prisma.user.delete({ where: { id: userId } });
     return res.status(204).send();
   }),

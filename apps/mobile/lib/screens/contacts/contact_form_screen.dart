@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/cadence.dart';
 import '../../models/contact.dart';
 import '../../services/api_client.dart';
 import '../../state/contacts_state.dart';
@@ -25,19 +27,10 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
 
   String? _channel;
   String _cadencePreset = 'monthly';
+  DateTime? _lastContactedAt;
   bool _loading = false;
   bool _saving = false;
   String? _error;
-  Contact? _existing;
-
-  static const _presets = <String, int?>{
-    'none': null,
-    'weekly': 7,
-    'biweekly': 14,
-    'monthly': 30,
-    'quarterly': 90,
-    'custom': -1,
-  };
 
   @override
   void initState() {
@@ -51,25 +44,15 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
     setState(() => _loading = true);
     try {
       final c = await context.read<ContactsState>().getContact(widget.contactId!);
-      _existing = c;
       _name.text = c.name;
       _how.text = c.howYouKnowThem ?? '';
       _notes.text = c.notes ?? '';
       _email.text = c.email ?? '';
       _phone.text = c.phone ?? '';
       _channel = c.preferredChannel;
-      if (c.cadenceDays == null) {
-        _cadencePreset = 'none';
-      } else if (c.cadenceDays == 7) {
-        _cadencePreset = 'weekly';
-      } else if (c.cadenceDays == 14) {
-        _cadencePreset = 'biweekly';
-      } else if (c.cadenceDays == 30) {
-        _cadencePreset = 'monthly';
-      } else if (c.cadenceDays == 90) {
-        _cadencePreset = 'quarterly';
-      } else {
-        _cadencePreset = 'custom';
+      _lastContactedAt = c.lastContactedAt;
+      _cadencePreset = cadencePresetForDays(c.cadenceDays);
+      if (_cadencePreset == 'custom' && c.cadenceDays != null) {
         _customDays.text = '${c.cadenceDays}';
       }
     } catch (e) {
@@ -91,16 +74,28 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
   }
 
   int? _resolveCadence() {
-    final v = _presets[_cadencePreset];
-    if (v == null) return null;
-    if (v == -1) {
+    if (_cadencePreset == 'custom') {
       final n = int.tryParse(_customDays.text.trim());
       if (n == null || n < 1 || n > 365) {
         throw ApiException(422, 'validation_error', 'Custom cadence must be 1–365 days');
       }
       return n;
     }
-    return v;
+    return cadenceDaysForPreset(_cadencePreset);
+  }
+
+  Future<void> _pickLastContacted() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _lastContactedAt?.toLocal() ?? now,
+      firstDate: DateTime(now.year - 20),
+      lastDate: now,
+    );
+    if (picked == null) return;
+    setState(() {
+      _lastContactedAt = DateTime.utc(picked.year, picked.month, picked.day);
+    });
   }
 
   Future<void> _save() async {
@@ -117,6 +112,7 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
         'phone': _phone.text.trim().isEmpty ? null : _phone.text.trim(),
         'preferredChannel': _channel,
         'cadenceDays': _resolveCadence(),
+        'lastContactedAt': _lastContactedAt?.toUtc().toIso8601String(),
       };
       final state = context.read<ContactsState>();
       final Contact contact;
@@ -236,11 +232,36 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                     ),
                   ),
                 ],
-                if (_existing?.lastContactedAt == null && !isEdit)
+                const SizedBox(height: 12),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Last contacted'),
+                  subtitle: Text(
+                    _lastContactedAt == null
+                        ? 'Never (due immediately if cadence is set)'
+                        : DateFormat.yMMMd().format(_lastContactedAt!.toLocal()),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_lastContactedAt != null)
+                        IconButton(
+                          tooltip: 'Clear',
+                          onPressed: () => setState(() => _lastContactedAt = null),
+                          icon: const Icon(Icons.clear),
+                        ),
+                      TextButton(
+                        onPressed: _pickLastContacted,
+                        child: const Text('Set date'),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_cadencePreset != 'none' && _lastContactedAt == null)
                   const Padding(
-                    padding: EdgeInsets.only(top: 12),
+                    padding: EdgeInsets.only(top: 4),
                     child: Text(
-                      'New contacts with a cadence are due immediately until you log a reach-out.',
+                      'Contacts with a cadence and no last-contacted date are due immediately until you log a reach-out.',
                     ),
                   ),
                 if (_error != null) ...[

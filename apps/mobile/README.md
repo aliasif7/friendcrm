@@ -1,16 +1,45 @@
-# friend_crm
+# Friend CRM — Flutter client
 
-A new Flutter project.
+iOS + Android app for the Friend CRM MVP.
 
-## Getting Started
+## Layout
 
-This project is a starting point for a Flutter application.
+```
+lib/
+  config/          # API base URL
+  models/          # Contact, User, cadence preset constants (keep in sync with API)
+  screens/
+    auth/          # Welcome, signup, forgot/reset password
+    home/          # Due / Overdue / Upcoming buckets
+    contacts/      # Active list, archive, detail, create/edit
+    settings/      # Timezone, push permission, sign out, delete account
+  services/        # ApiClient, TokenStore, PushService (FCM)
+  state/           # AuthState, ContactsState (Provider)
+  widgets/         # Shared tiles
+```
 
-A few resources to get you started if this is your first Flutter project:
+Bottom tabs: **Home · Contacts · Settings**. Archive is under Contacts.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+## Cadence / warmth / push (client contract)
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- Cadence presets live in `lib/models/cadence.dart` and must match `services/api/src/lib/cadence.ts`.
+- **Warmth** (`contact.warmth`) is relationship state from the API: `no_cadence | never | due | overdue | warm | archived`.
+- **Home buckets** (`contact.homeBucket` / `GET /v1/home`) are list sections: `overdue | due | upcoming | ok`. “Soon” badges use `homeBucket`, not warmth.
+- New contacts with a cadence and no last-contacted date are **due immediately** until a reach-out is logged (or a last-contacted date is set on the form).
+- Push: `PushService` no-ops until Firebase configs exist; Settings → Enable requests permission and registers the FCM token via `POST /v1/me/devices`. Notification taps deep-link with `data.contactId`.
+
+## Run
+
+See the repo root [README](../../README.md). Typical:
+
+```bash
+flutter pub get
+flutter run --dart-define=API_BASE=http://10.0.2.2:3000   # Android emulator → host
+```
+
+## Tests
+
+```bash
+flutter test
+flutter analyze
+```

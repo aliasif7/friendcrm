@@ -1,3 +1,7 @@
+/// Contact DTO from `/v1/contacts` and `/v1/home`.
+///
+/// [warmth] is PRD relationship state; [homeBucket] is the Home section
+/// (`overdue` / `due` / `upcoming` / `ok`) and may be null when not listed.
 class Contact {
   Contact({
     required this.id,
@@ -30,6 +34,7 @@ class Contact {
   final DateTime? nextDueAt;
   final DateTime? archivedAt;
   final DateTime? mutedUntil;
+  /// API warmth — never use `upcoming` here (that is [homeBucket] only).
   final String warmth;
   final String? homeBucket;
   final DateTime createdAt;

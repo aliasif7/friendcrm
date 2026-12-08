@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'screens/auth/forgot_password_screen.dart';
 import 'screens/auth/signup_screen.dart';
 import 'screens/auth/welcome_screen.dart';
+import 'screens/contacts/archive_screen.dart';
 import 'screens/contacts/contact_detail_screen.dart';
 import 'screens/contacts/contact_form_screen.dart';
 import 'screens/contacts/contacts_screen.dart';

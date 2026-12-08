@@ -2,6 +2,33 @@
 
 Node.js + TypeScript REST API and due-notification worker.
 
+## Module map
+
+| Path | Role |
+|------|------|
+| `src/routes/auth.ts` | Signup, login, refresh, logout, password reset |
+| `src/routes/me.ts` | Profile, hard account delete, device push token upsert |
+| `src/routes/contacts.ts` | CRUD, archive/restore, reach-outs, snooze |
+| `src/routes/home.ts` | Overdue / Due / Upcoming buckets |
+| `src/lib/cadence.ts` | `nextDueAt`, warmth, home buckets, cadence presets |
+| `src/jobs/dueNotifications.ts` | Idempotent due pushes (`NotificationLog`) |
+| `src/services/push.ts` | FCM send or stub when credentials missing |
+| `src/services/serialize.ts` | Public camelCase JSON DTOs |
+
+All contact/home/me routes require `Authorization: Bearer <access>`. Base path: `/v1`.
+
+## Cadence, warmth, push rules
+
+Documented in code headers on `src/lib/cadence.ts` and `src/jobs/dueNotifications.ts`. Short form:
+
+- `cadenceDays` null → no reminders; excluded from Home.
+- Cadence + no `lastContactedAt` → `nextDueAt = now` (due immediately).
+- Warmth ≠ Home: warmth has no `upcoming`; Home uses `upcoming` for due within 7 days.
+- Overdue = past due by ≥ one full cadence, or never contacted with a cadence.
+- Worker: one push per `(contactId, nextDueAt ISO)` cycle; title `Time to reach out to {name}`; payload `{ contactId }` only (no full notes).
+- `mutedUntil` is respected by the worker but has **no mute API in MVP** (Could).
+- Account delete is **hard cascade**; `users.deleted_at` is unused in MVP.
+
 ## Quick start
 
 ```bash
@@ -13,12 +40,19 @@ npx prisma migrate dev
 npm run dev
 ```
 
-API listens on `http://localhost:3000`. Health: `GET /healthz`.
+API listens on `http://localhost:3000`. Health: `GET /healthz` (includes `push.mode`: `firebase` | `stubbed`).
 
 Run the worker alone (if not embedding via `EMBED_WORKER=true`):
 
 ```bash
 npm run dev:worker
+```
+
+In non-production, any authenticated user can trigger the job:
+
+```bash
+curl -X POST http://localhost:3000/v1/admin/run-due-notifications \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
 ## Scripts
@@ -30,7 +64,7 @@ npm run dev:worker
 | `npm run prisma:migrate:dev` | Create/apply migrations |
 | `npm run db:push` | Push schema without migration files |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm run test:cadence` | Cadence / warmth / home-bucket unit checks |
+| `npm run test:push-credentials` | Firebase credential resolution checks |
 
-## Auth
-
-Email/password with JWT access + opaque refresh tokens. Password reset emails stub to logs unless SMTP/Resend is configured.
+Auth: email/password with JWT access + opaque refresh tokens. Password reset emails stub to logs unless SMTP/Resend is configured. FCM setup: repo `docs/firebase-setup.md`.

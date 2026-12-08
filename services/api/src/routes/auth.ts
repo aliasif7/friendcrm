@@ -58,27 +58,13 @@ router.post(
   asyncHandler(async (req, res) => {
     const body = signupSchema.parse(req.body);
     const email = body.email.trim().toLowerCase();
+    // Account deletion is hard-cascade (PRD); deletedAt is reserved/unused in MVP.
     const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing && !existing.deletedAt) {
+    if (existing) {
       throw new AppError(409, "email_taken", "Email already registered");
     }
 
     const passwordHash = await bcrypt.hash(body.password, 12);
-
-    if (existing?.deletedAt) {
-      // Revive soft-deleted account with new credentials
-      const user = await prisma.user.update({
-        where: { id: existing.id },
-        data: {
-          passwordHash,
-          timezone: body.timezone ?? "UTC",
-          displayName: body.displayName ?? null,
-          deletedAt: null,
-        },
-      });
-      const tokens = await issueTokens(user.id, user.email);
-      return res.status(201).json({ user: serializeUser(user), ...tokens });
-    }
 
     const user = await prisma.user.create({
       data: {
