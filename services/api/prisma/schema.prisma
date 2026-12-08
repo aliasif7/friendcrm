@@ -15,6 +15,7 @@ model User {
   timezone     String    @default("UTC")
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
+  // Unused in MVP — account delete is hard cascade. Kept for a possible grace period later.
   deletedAt    DateTime? @map("deleted_at")
 
   refreshTokens      RefreshToken[]
@@ -75,6 +76,7 @@ model Contact {
   lastContactedAt  DateTime?         @map("last_contacted_at")
   nextDueAt        DateTime?         @map("next_due_at")
   archivedAt       DateTime?         @map("archived_at")
+  // Worker skips while mutedUntil > now; no mute API in MVP (PRD Could).
   mutedUntil       DateTime?         @map("muted_until")
   createdAt        DateTime          @default(now()) @map("created_at")
   updatedAt        DateTime          @updatedAt @map("updated_at")

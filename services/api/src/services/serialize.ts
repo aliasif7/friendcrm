@@ -1,6 +1,8 @@
 import { Contact, ReachOutEvent, User } from "@prisma/client";
 import { computeWarmth, homeBucket, WarmthStatus, HomeBucket } from "../lib/cadence";
 
+/** Public API DTOs. Field names are camelCase JSON matching the Flutter models. */
+
 export function serializeUser(user: User) {
   return {
     id: user.id,

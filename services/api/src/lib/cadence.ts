@@ -1,25 +1,49 @@
 import { addDays, startOfDay } from "date-fns";
 import { toZonedTime, fromZonedTime } from "date-fns-tz";
 
+/**
+ * Cadence / warmth / home-bucket rules (PRD §§7.4, 8).
+ *
+ * - cadenceDays null → no reminders; warmth = no_cadence; excluded from Home.
+ * - New contact with cadence and no lastContactedAt → nextDueAt = now (due immediately).
+ * - After a reach-out / last contact: nextDueAt = start of local day(lastContactedAt + cadenceDays)
+ *   in the user's IANA timezone.
+ * - Warmth (relationship state): no_cadence | never | due | overdue | warm | archived.
+ * - Home buckets (list sections): overdue | due | upcoming | ok.
+ *   "upcoming" is a Home concept only — not a warmth value.
+ * - Overdue band: now >= nextDueAt + cadenceDays (or never contacted with a cadence).
+ * - Due band: now >= nextDueAt but not yet Overdue.
+ * - Upcoming: nextDueAt within the next 7 days and still in the future.
+ */
+
+/** PRD §7.4 display warmth — do not add Home-only labels here. */
 export type WarmthStatus =
   | "no_cadence"
   | "never"
   | "due"
   | "overdue"
   | "warm"
-  | "upcoming"
   | "archived";
 
 export type HomeBucket = "overdue" | "due" | "upcoming" | "ok";
 
+/** Named presets → cadenceDays. Custom = any int 1–365 supplied by the client. */
+export const CADENCE_PRESETS = {
+  weekly: 7,
+  biweekly: 14,
+  monthly: 30,
+  quarterly: 90,
+} as const;
+
+export type CadencePreset = keyof typeof CADENCE_PRESETS;
+
 /**
  * Compute nextDueAt per PRD §8.1.
- * New contacts with cadence and no lastContactedAt → due immediately (now).
+ * Cadence + no lastContactedAt → due immediately (`now`).
  */
 export function computeNextDueAt(input: {
   cadenceDays: number | null | undefined;
   lastContactedAt: Date | null | undefined;
-  createdAt?: Date | null;
   timezone: string;
   now?: Date;
 }): Date | null {
@@ -29,7 +53,6 @@ export function computeNextDueAt(input: {
   if (cadenceDays == null) return null;
 
   if (!lastContactedAt) {
-    // Founder default: due immediately
     return now;
   }
 
@@ -39,7 +62,7 @@ export function computeNextDueAt(input: {
     const startLocal = startOfDay(zoned);
     return fromZonedTime(startLocal, timezone);
   } catch {
-    // Fallback if timezone invalid
+    // Invalid IANA zone → UTC calendar day fallback
     return startOfDay(dueInstant);
   }
 }
@@ -62,12 +85,13 @@ export function computeWarmth(input: {
 
   if (now.getTime() >= overdueThreshold) return "overdue";
   if (now.getTime() >= nextDue) return "due";
-
-  const sevenDays = 7 * 86_400_000;
-  if (nextDue - now.getTime() <= sevenDays) return "upcoming";
   return "warm";
 }
 
+/**
+ * Home section membership. Returns null when the contact should not appear on Home
+ * (archived or no cadence).
+ */
 export function homeBucket(input: {
   cadenceDays: number | null | undefined;
   lastContactedAt: Date | null | undefined;
@@ -82,7 +106,7 @@ export function homeBucket(input: {
   const nextDue = input.nextDueAt.getTime();
   const overdueThreshold = nextDue + input.cadenceDays * 86_400_000;
 
-  // Never contacted with cadence → overdue bucket
+  // Never contacted with cadence → overdue bucket (PRD §7.4)
   if (!input.lastContactedAt) return "overdue";
 
   if (now.getTime() >= overdueThreshold) return "overdue";
@@ -90,10 +114,3 @@ export function homeBucket(input: {
   if (nextDue - now.getTime() <= 7 * 86_400_000) return "upcoming";
   return "ok";
 }
-
-export const CADENCE_PRESETS: Record<string, number> = {
-  weekly: 7,
-  biweekly: 14,
-  monthly: 30,
-  quarterly: 90,
-};

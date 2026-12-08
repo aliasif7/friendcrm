@@ -15,8 +15,16 @@ class ContactTile extends StatelessWidget {
   final VoidCallback onTap;
   final String? trailingLabel;
 
+  /// Prefer Home bucket for list badges when present; fall back to warmth.
+  String _badgeKey() {
+    final bucket = contact.homeBucket;
+    if (bucket == 'upcoming') return 'upcoming';
+    if (bucket == 'overdue' || bucket == 'due') return bucket!;
+    return contact.warmth;
+  }
+
   Color _badgeColor(BuildContext context) {
-    switch (contact.warmth) {
+    switch (_badgeKey()) {
       case 'overdue':
       case 'never':
         return const Color(0xFFB42318);
@@ -30,7 +38,7 @@ class ContactTile extends StatelessWidget {
   }
 
   String _badgeText() {
-    switch (contact.warmth) {
+    switch (_badgeKey()) {
       case 'never':
         return 'Never';
       case 'overdue':
@@ -43,6 +51,8 @@ class ContactTile extends StatelessWidget {
         return 'Warm';
       case 'no_cadence':
         return 'No cadence';
+      case 'ok':
+        return 'Warm';
       default:
         return contact.warmth;
     }

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:friend_crm/models/cadence.dart';
 import 'package:friend_crm/models/contact.dart';
 
 void main() {
@@ -26,5 +27,19 @@ void main() {
     expect(contact.warmth, 'never');
     expect(contact.homeBucket, 'overdue');
     expect(contact.isArchived, isFalse);
+  });
+
+  test('cadence presets match API contract', () {
+    expect(kCadencePresets['weekly'], 7);
+    expect(kCadencePresets['biweekly'], 14);
+    expect(kCadencePresets['monthly'], 30);
+    expect(kCadencePresets['quarterly'], 90);
+    expect(cadencePresetForDays(30), 'monthly');
+    expect(cadencePresetForDays(12), 'custom');
+    expect(cadenceDaysForPreset('none'), isNull);
+    expect(cadenceDaysForPreset('weekly'), 7);
+    expect(cadenceDaysForPreset('custom', customDays: 21), 21);
+    expect(kWarmthStatuses.contains('upcoming'), isFalse);
+    expect(kHomeBuckets.contains('upcoming'), isTrue);
   });
 }

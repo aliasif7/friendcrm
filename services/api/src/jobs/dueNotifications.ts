@@ -8,7 +8,12 @@ function dueCycleKey(contactId: string, nextDueAt: Date): string {
 }
 
 /**
- * Find Active due contacts and send one push per due cycle (idempotent via NotificationLog).
+ * Due-reminder worker (PRD §8.2 / P4).
+ *
+ * Selects Active contacts with cadence where nextDueAt <= now and not muted,
+ * then sends at most one push per (contactId, nextDueAt) cycle via NotificationLog.
+ * Copy: title "Time to reach out to {name}"; body is howYouKnowThem (≤80) or a generic line —
+ * never full notes. Data payload: { contactId } for deep link.
  */
 export async function runDueNotificationsJob(): Promise<{
   candidates: number;
