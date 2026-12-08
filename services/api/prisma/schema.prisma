@@ -1,0 +1,147 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  displayName  String?   @map("display_name")
+  timezone     String    @default("UTC")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  refreshTokens      RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
+  contacts           Contact[]
+  reachOutEvents     ReachOutEvent[]
+  devicePushTokens   DevicePushToken[]
+  notificationLogs   NotificationLog[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+enum PreferredChannel {
+  text
+  email
+  call
+  other
+}
+
+model Contact {
+  id               String            @id @default(uuid()) @db.Uuid
+  userId           String            @map("user_id") @db.Uuid
+  name             String
+  howYouKnowThem   String?           @map("how_you_know_them") @db.VarChar(500)
+  notes            String?           @db.VarChar(10000)
+  email            String?
+  phone            String?
+  preferredChannel PreferredChannel? @map("preferred_channel")
+  cadenceDays      Int?              @map("cadence_days")
+  lastContactedAt  DateTime?         @map("last_contacted_at")
+  nextDueAt        DateTime?         @map("next_due_at")
+  archivedAt       DateTime?         @map("archived_at")
+  mutedUntil       DateTime?         @map("muted_until")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reachOutEvents ReachOutEvent[]
+  notificationLogs NotificationLog[]
+
+  @@index([userId, archivedAt])
+  @@index([userId, nextDueAt])
+  @@map("contacts")
+}
+
+model ReachOutEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  contactId   String   @map("contact_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  contactedAt DateTime @default(now()) @map("contacted_at")
+  note        String?  @db.VarChar(500)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([contactId, contactedAt])
+  @@index([userId])
+  @@map("reach_out_events")
+}
+
+enum PushPlatform {
+  ios
+  android
+}
+
+model DevicePushToken {
+  id        String       @id @default(uuid()) @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  token     String
+  platform  PushPlatform
+  updatedAt DateTime     @updatedAt @map("updated_at")
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, token])
+  @@index([userId])
+  @@map("device_push_tokens")
+}
+
+enum NotificationStatus {
+  sent
+  failed
+  stubbed
+}
+
+model NotificationLog {
+  id          String             @id @default(uuid()) @db.Uuid
+  userId      String             @map("user_id") @db.Uuid
+  contactId   String             @map("contact_id") @db.Uuid
+  dueCycleKey String             @map("due_cycle_key")
+  sentAt      DateTime           @default(now()) @map("sent_at")
+  status      NotificationStatus @default(sent)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([contactId, dueCycleKey])
+  @@index([userId])
+  @@map("notification_logs")
+}

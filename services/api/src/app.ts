@@ -1,0 +1,73 @@
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import pinoHttp from "pino-http";
+import { env } from "./lib/env";
+import { logger } from "./lib/logger";
+import { sendError } from "./lib/errors";
+import authRoutes from "./routes/auth";
+import meRoutes from "./routes/me";
+import contactsRoutes from "./routes/contacts";
+import homeRoutes from "./routes/home";
+import { asyncHandler } from "./middleware/asyncHandler";
+import { runDueNotificationsJob } from "./jobs/dueNotifications";
+import { requireAuth } from "./middleware/auth";
+
+export function createApp() {
+  const app = express();
+
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: env.CORS_ORIGIN === "*" ? true : env.CORS_ORIGIN.split(","),
+    }),
+  );
+  app.use(express.json({ limit: "1mb" }));
+  app.use(
+    pinoHttp({
+      logger,
+      autoLogging: {
+        ignore: (req) => req.url === "/healthz",
+      },
+    }),
+  );
+
+  app.get("/healthz", (_req, res) => {
+    res.json({ ok: true, service: "friendcrm-api" });
+  });
+
+  app.use("/v1/auth", authRoutes);
+  app.use("/v1/me", meRoutes);
+  app.use("/v1/contacts", contactsRoutes);
+  app.use("/v1/home", homeRoutes);
+
+  // Manual trigger for local/dev ops (auth required)
+  app.post(
+    "/v1/admin/run-due-notifications",
+    requireAuth,
+    asyncHandler(async (_req, res) => {
+      if (env.NODE_ENV === "production") {
+        return res.status(404).json({ error: { code: "not_found", message: "Not found" } });
+      }
+      const summary = await runDueNotificationsJob();
+      return res.json({ summary });
+    }),
+  );
+
+  app.use((_req, res) => {
+    res.status(404).json({ error: { code: "not_found", message: "Not found" } });
+  });
+
+  app.use(
+    (
+      err: unknown,
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction,
+    ) => {
+      sendError(res, err);
+    },
+  );
+
+  return app;
+}
