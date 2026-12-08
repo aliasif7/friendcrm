@@ -1,13 +1,30 @@
-# Railway service config for the Friend CRM API.
-# In the Railway dashboard: leave Root Directory empty (repo root)
-# so this file, .dockerignore, and services/api/Dockerfile resolve correctly.
-# Do not put secrets here — set them in the Railway Variables UI.
-# Full click-path + Ali paste list: docs/api-hosting.md
+# Friend CRM API — Railway config-as-code (repo root).
+#
+# WHY THIS EXISTS
+# Railway defaults new GitHub services to Railpack. This monorepo has no root
+# Node app, so Railpack-on-root fails. Force the Dockerfile builder + path.
+#
+# DASHBOARD MUST MATCH (Settings → Source / Build / Deploy):
+#   Root Directory: blank (or /)
+#   Branch:         cursor/testflight-ui-build-44b2  (until PR #5 merges)
+#   Builder:        Dockerfile   (NOT Railpack / Nixpacks)
+#   Dockerfile path: services/api/Dockerfile
+#   Custom Start Command: empty
+# Then Redeploy. Full clicks: docs/api-hosting.md
+#
+# Do not put secrets here — Railway Variables UI only.
 
 [build]
+# Must be the string DOCKERFILE (not RAILPACK). Overrides dashboard when this
+# file is present on the watched branch.
 builder = "DOCKERFILE"
 dockerfilePath = "services/api/Dockerfile"
-watchPatterns = ["services/api/**", "railway.toml", ".dockerignore"]
+watchPatterns = [
+  "services/api/**",
+  "railway.toml",
+  "railway.json",
+  ".dockerignore",
+]
 
 [deploy]
 healthcheckPath = "/healthz"
@@ -15,4 +32,4 @@ healthcheckTimeout = 120
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 10
 # Custom Start Command: leave empty in the Railway UI.
-# CMD is baked into services/api/Dockerfile (migrate → server).
+# Image CMD: prisma migrate deploy && node dist/index.js

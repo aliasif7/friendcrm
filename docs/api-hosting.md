@@ -20,11 +20,32 @@ Pattern mirrors DocAlert’s `docs/railway-deploy.md` + root `railway.toml`, but
 | File | Role |
 |------|------|
 | [`services/api/Dockerfile`](../services/api/Dockerfile) | Node 20 image: `prisma migrate deploy` → `node dist/index.js` |
-| [`railway.toml`](../railway.toml) | Dockerfile builder + `/healthz` healthcheck |
-| [`.dockerignore`](../.dockerignore) | Keeps build context to `services/api` (+ lockfiles) |
+| [`railway.toml`](../railway.toml) / [`railway.json`](../railway.json) | Force **Dockerfile** builder (not Railpack) + path + `/healthz` |
+| [`.dockerignore`](../.dockerignore) | Keeps build context lean |
 | [`services/api/.env.example`](../services/api/.env.example) | Env names only |
 
-### Exact click-path (Ali) — preferred when no agent token
+### Fix failed Railpack deploy (Ali — do this first)
+
+If deploy logs show **Railpack** on the **repo root** (often triggered by a `main` merge that predates this PR’s Dockerfile), the service is on the wrong builder/branch. Fix in the Railway dashboard:
+
+1. Open the project → select the **API** service (not Postgres).
+2. **Settings** → **Source**
+   - **Repo**: `aliasif7/friendcrm`
+   - **Branch**: `cursor/testflight-ui-build-44b2` (PR #5 — has Dockerfile + `railway.toml`; do **not** stay on `main` until PR #5 merges)
+   - **Root Directory**: leave **blank** (empty). `/` is also OK. Do **not** set `services/api` (breaks monorepo-root `COPY` paths and config-as-code).
+3. **Settings** → **Build**
+   - **Builder**: **Dockerfile** (switch away from **Railpack** / Nixpacks)
+   - **Dockerfile path**: `services/api/Dockerfile` (exact string, no leading `./` required)
+4. **Settings** → **Deploy**
+   - **Custom Start Command**: **clear / leave empty** (image `CMD` runs migrate + server)
+5. **Variables** (recommended belt-and-suspenders): add  
+   `RAILWAY_DOCKERFILE_PATH` = `services/api/Dockerfile`
+6. Click **Deploy** / **Redeploy** (manual redeploy after saving Settings).
+7. Build logs must say Dockerfile / `Using detected Dockerfile` (or equivalent) — **not** Railpack.
+
+`railway.toml` / `railway.json` on this branch also set `builder = "DOCKERFILE"` and `dockerfilePath = "services/api/Dockerfile"` so config-as-code reinforces the UI.
+
+### Exact click-path (Ali) — new project when no agent token
 
 1. Open [https://railway.app](https://railway.app) → sign in with GitHub (`aliasif7`).
 2. **New Project** → **Deploy from GitHub repo** → select **`aliasif7/friendcrm`**.
@@ -33,10 +54,10 @@ Pattern mirrors DocAlert’s `docs/railway-deploy.md` + root `railway.toml`, but
 4. Select the **GitHub-deployed** API service (not Postgres). Rename it e.g. `friendcrm-api` if you want.
 5. **Settings** → **Source**:
    - Repo: `aliasif7/friendcrm`
-   - Branch: `main` after merge, or `cursor/testflight-ui-build-44b2` while testing this PR
-   - **Root Directory**: leave **empty** (monorepo root — required for `railway.toml` + `.dockerignore`)
+   - Branch: **`cursor/testflight-ui-build-44b2`** until PR #5 merges (then `main`)
+   - **Root Directory**: leave **empty** / blank (or `/`) — monorepo root
 6. **Settings** → **Build**:
-   - **Builder**: Dockerfile
+   - **Builder**: **Dockerfile** (not Railpack)
    - **Dockerfile path**: `services/api/Dockerfile`
 7. **Settings** → **Deploy** → **Custom Start Command**: **leave empty** (image `CMD` already migrates + starts).
 8. **Settings** → **Networking** → **Generate Domain** → copy the HTTPS URL (e.g. `https://….up.railway.app`).
@@ -47,6 +68,7 @@ Pattern mirrors DocAlert’s `docs/railway-deploy.md` + root `railway.toml`, but
 | `DATABASE_URL` | **Yes** | **Add variable** → **Add reference** → Postgres plugin → `DATABASE_URL` (do not type a password) |
 | `JWT_ACCESS_SECRET` | **Yes** | Output of local `openssl rand -base64 48` |
 | `JWT_REFRESH_SECRET` | **Yes** | A **second**, different `openssl rand -base64 48` |
+| `RAILWAY_DOCKERFILE_PATH` | Recommended | `services/api/Dockerfile` (forces Dockerfile even if UI flickers to Railpack) |
 | `NODE_ENV` | Recommended | `production` |
 | `CORS_ORIGIN` | Recommended | `*` for early mobile testing |
 | `PUBLIC_API_URL` | Recommended | Exact HTTPS origin from step 8 (no trailing slash) |
@@ -54,7 +76,7 @@ Pattern mirrors DocAlert’s `docs/railway-deploy.md` + root `railway.toml`, but
 | `EMBED_WORKER` | No | Default `true` |
 | Firebase / SMTP vars | No | Leave unset → push/email stay stubbed |
 
-10. Trigger **Deploy** (or push to the tracked branch) → wait for green + healthcheck.
+10. **Redeploy** → wait for green + healthcheck.
 11. Smoke (from any machine):
 
     ```bash
@@ -145,7 +167,8 @@ Prefer Railway unless you already operate Fly.
 
 | Symptom | Check |
 |---------|--------|
-| Build can’t find Dockerfile | Root Directory empty; path `services/api/Dockerfile` |
+| **Railpack** builds the **repo root** | Wrong builder/branch. See **Fix failed Railpack deploy** above: Builder = **Dockerfile**, path `services/api/Dockerfile`, branch `cursor/testflight-ui-build-44b2`, then Redeploy |
+| Build can’t find Dockerfile | Root Directory blank (not `services/api`); path `services/api/Dockerfile`; optional var `RAILWAY_DOCKERFILE_PATH` |
 | Boot fails on `npm start` / missing `prisma` | Clear Custom Start Command; use image `CMD`; `prisma` must be a **production** dependency |
 | Migrate errors | Postgres linked; `DATABASE_URL` reference on API service |
 | Healthz down | Wrong `PORT` binding — API listens on `0.0.0.0`; wait for migrate |
