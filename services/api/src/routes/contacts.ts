@@ -332,6 +332,7 @@ router.get(
   }),
 );
 
+/** Defer the next nudge (PRD §8.4). Does not set lastContactedAt or create a ReachOutEvent. */
 router.post(
   "/:id/snooze",
   asyncHandler(async (req, res) => {
@@ -352,6 +353,7 @@ router.post(
     const nextDueAt = addDays(new Date(), body.days);
     const contact = await prisma.contact.update({
       where: { id: existing.id },
+      // Only nextDueAt — never lastContactedAt (that would mean "we talked").
       data: { nextDueAt },
     });
     return res.json({ contact: serializeContact(contact) });

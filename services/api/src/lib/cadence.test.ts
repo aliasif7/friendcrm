@@ -22,7 +22,7 @@ function run() {
   });
   assert.equal(dueNow?.toISOString(), now.toISOString());
 
-  // Never contacted → Home overdue; warmth stays "never" (not a Home label)
+  // Never contacted + due now → Home overdue; warmth stays "never" (not a Home label)
   assert.equal(
     homeBucket({
       cadenceDays: 14,
@@ -42,6 +42,61 @@ function run() {
       now,
     }),
     "never",
+  );
+
+  // Snooze (PRD §8.4): future nextDueAt, lastContactedAt unchanged → leave reach-out
+  const snoozedUntil = new Date(now.getTime() + 3 * 86_400_000);
+  assert.equal(
+    homeBucket({
+      cadenceDays: 14,
+      lastContactedAt: null,
+      nextDueAt: snoozedUntil,
+      archivedAt: null,
+      now,
+    }),
+    "upcoming",
+  );
+  assert.equal(
+    computeWarmth({
+      cadenceDays: 14,
+      lastContactedAt: null,
+      nextDueAt: snoozedUntil,
+      archivedAt: null,
+      now,
+    }),
+    "warm",
+  );
+  const snoozedFar = new Date(now.getTime() + 10 * 86_400_000);
+  assert.equal(
+    homeBucket({
+      cadenceDays: 30,
+      lastContactedAt: null,
+      nextDueAt: snoozedFar,
+      archivedAt: null,
+      now,
+    }),
+    "ok",
+  );
+  // Already-messaged contact snoozed the same way
+  assert.equal(
+    homeBucket({
+      cadenceDays: 30,
+      lastContactedAt: new Date(now.getTime() - 40 * 86_400_000),
+      nextDueAt: snoozedUntil,
+      archivedAt: null,
+      now,
+    }),
+    "upcoming",
+  );
+  assert.equal(
+    computeWarmth({
+      cadenceDays: 30,
+      lastContactedAt: new Date(now.getTime() - 40 * 86_400_000),
+      nextDueAt: snoozedUntil,
+      archivedAt: null,
+      now,
+    }),
+    "warm",
   );
 
   const afterReachOut = computeNextDueAt({

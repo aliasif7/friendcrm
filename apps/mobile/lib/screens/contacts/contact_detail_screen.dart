@@ -93,6 +93,10 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 8),
+            const ListTile(
+              title: Text('Remind me later'),
+              subtitle: Text('Defers the nudge — does not log that you talked'),
+            ),
             ListTile(
               title: const Text('Remind me tomorrow'),
               onTap: () => Navigator.pop(ctx, 1),
@@ -111,8 +115,22 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
       ),
     );
     if (days == null || !mounted) return;
-    await context.read<ContactsState>().snooze(widget.contactId, days);
-    await _reload();
+    try {
+      await context.read<ContactsState>().snooze(widget.contactId, days);
+      await _reload();
+      if (!mounted) return;
+      final label = days == 1
+          ? 'tomorrow'
+          : days == 3
+              ? 'in three days'
+              : 'next week';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Okay — I\'ll nudge you $label.')),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   Future<void> _archiveToggle() async {

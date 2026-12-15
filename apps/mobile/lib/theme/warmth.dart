@@ -13,6 +13,11 @@ GlowWarmth glowWarmthFor({
 }) {
   if (warmth == 'archived') return GlowWarmth.cold;
 
+  // Home bucket wins after snooze: deferred people leave the gold glow even if
+  // warmth was previously "never" (no reach-out logged).
+  if (homeBucket == 'upcoming') return GlowWarmth.cooling;
+  if (homeBucket == 'ok') return GlowWarmth.cold;
+
   if (homeBucket == 'overdue' ||
       homeBucket == 'due' ||
       warmth == 'overdue' ||
@@ -21,13 +26,8 @@ GlowWarmth glowWarmthFor({
     return GlowWarmth.warm;
   }
 
-  if (homeBucket == 'upcoming') return GlowWarmth.cooling;
-
   // Warm connections and people without a rhythm — calm, no action glow.
-  if (warmth == 'warm' ||
-      homeBucket == 'ok' ||
-      warmth == 'no_cadence' ||
-      homeBucket == null) {
+  if (warmth == 'warm' || warmth == 'no_cadence' || homeBucket == null) {
     return GlowWarmth.cold;
   }
 

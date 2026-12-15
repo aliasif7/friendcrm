@@ -140,10 +140,13 @@ void main() {
     );
     expect(glowWarmthFor(warmth: 'due', homeBucket: 'due'), GlowWarmth.warm);
     expect(glowWarmthFor(warmth: 'never', homeBucket: 'overdue'), GlowWarmth.warm);
+    // Snooze defer: leave gold glow without logging a reach-out
     expect(
       glowWarmthFor(warmth: 'warm', homeBucket: 'upcoming'),
       GlowWarmth.cooling,
     );
+    expect(glowWarmthFor(warmth: 'never', homeBucket: 'upcoming'), GlowWarmth.cooling);
+    expect(glowWarmthFor(warmth: 'never', homeBucket: 'ok'), GlowWarmth.cold);
     expect(glowWarmthFor(warmth: 'warm', homeBucket: 'ok'), GlowWarmth.cold);
     expect(glowWarmthFor(warmth: 'no_cadence'), GlowWarmth.cold);
     expect(homeSectionTitle('reach_out'), 'Who to message');

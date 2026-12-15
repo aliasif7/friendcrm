@@ -11,9 +11,11 @@ import { toZonedTime, fromZonedTime } from "date-fns-tz";
  * - Warmth (relationship state): no_cadence | never | due | overdue | warm | archived.
  * - Home buckets (list sections): overdue | due | upcoming | ok.
  *   "upcoming" is a Home concept only — not a warmth value.
- * - Overdue band: now >= nextDueAt + cadenceDays (or never contacted with a cadence).
+ * - Overdue band: now >= nextDueAt + cadenceDays, or never contacted while still due.
  * - Due band: now >= nextDueAt but not yet Overdue.
  * - Upcoming: nextDueAt within the next 7 days and still in the future.
+ * - Snooze only advances nextDueAt (no ReachOutEvent); never-contacted + future
+ *   nextDueAt → upcoming/ok + warmth warm until the snooze ends.
  */
 
 /** PRD §7.4 display warmth — do not add Home-only labels here. */
@@ -77,10 +79,16 @@ export function computeWarmth(input: {
   const now = input.now ?? new Date();
   if (input.archivedAt) return "archived";
   if (input.cadenceDays == null) return "no_cadence";
-  if (!input.lastContactedAt) return "never";
   if (!input.nextDueAt) return "no_cadence";
 
   const nextDue = input.nextDueAt.getTime();
+  // Never contacted: still "never" while due; snooze (future nextDueAt) → warm
+  // so Home can defer without logging a reach-out (PRD §8.4).
+  if (!input.lastContactedAt) {
+    if (now.getTime() < nextDue) return "warm";
+    return "never";
+  }
+
   const overdueThreshold = nextDue + input.cadenceDays * 86_400_000;
 
   if (now.getTime() >= overdueThreshold) return "overdue";
@@ -106,8 +114,15 @@ export function homeBucket(input: {
   const nextDue = input.nextDueAt.getTime();
   const overdueThreshold = nextDue + input.cadenceDays * 86_400_000;
 
-  // Never contacted with cadence → overdue bucket (PRD §7.4)
-  if (!input.lastContactedAt) return "overdue";
+  // Never contacted + still due → overdue (PRD §7.4). After snooze, nextDueAt is
+  // in the future — respect that so defer does not look like a logged reach-out.
+  if (!input.lastContactedAt) {
+    if (now.getTime() < nextDue) {
+      if (nextDue - now.getTime() <= 7 * 86_400_000) return "upcoming";
+      return "ok";
+    }
+    return "overdue";
+  }
 
   if (now.getTime() >= overdueThreshold) return "overdue";
   if (now.getTime() >= nextDue) return "due";
