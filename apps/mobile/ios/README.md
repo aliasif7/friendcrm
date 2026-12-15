@@ -1,4 +1,4 @@
-# Friend CRM — iOS
+# Ember — iOS
 
 ## CocoaPods (required)
 
@@ -40,15 +40,15 @@ open Runner.xcworkspace   # ← workspace, not .xcodeproj
 
 - Asset catalog: `Runner/Assets.xcassets/AppIcon.appiconset` (includes **1024** marketing icon).
 - Xcode setting: `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`.
-- Product / display name: **Friend CRM** (not `Runner`). Build number comes from `pubspec.yaml` (`version: x.y.z+BUILD`).
+- Product / display name: **Ember** (not `Runner`). Bundle ID stays `com.friendcrm.friendCrm`. Build number comes from `pubspec.yaml` (`version: x.y.z+BUILD`).
 
 ### Verify before Archive (Ali)
 
 1. `git pull` on `cursor/testflight-ui-build-44b2` (or merged `main`).
 2. Open **`ios/Runner.xcworkspace`**.
-3. Xcode → **Runner** → **Assets** → **AppIcon** — every slot (incl. App Store 1024) should show the mint two-people+heart icon, **not** Flutter blue / empty.
-4. Runner target → **General** → **Display Name** = Friend CRM; **App Icons** source = **AppIcon**.
+3. Xcode → **Runner** → **Assets** → **AppIcon** — every slot (incl. App Store 1024) should show the Ember gold glow on midnight navy, **not** Flutter blue / empty.
+4. Runner target → **General** → **Display Name** = Ember; **App Icons** source = **AppIcon**.
 5. **Product → Clean Build Folder**, delete old archives in Organizer if needed.
-6. **Product → Archive**. Organizer should list **Friend CRM** build **2** (or higher) with the mint icon — not a blue compass “Runner”.
+6. **Product → Archive**. Organizer should list **Ember** with the gold glow icon — not a blue compass “Runner”.
 
 Full Ali checklist: [`docs/testflight.md`](../../../docs/testflight.md).

@@ -49,7 +49,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         padding: const EdgeInsets.all(24),
         children: [
           const Text(
-            'Enter your email and we will send a reset link if an account exists.',
+            'Enter your email and we will send a reset link if an Ember account exists.',
           ),
           const SizedBox(height: 16),
           TextField(
@@ -57,12 +57,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             keyboardType: TextInputType.emailAddress,
             decoration: const InputDecoration(
               labelText: 'Email',
-              border: OutlineInputBorder(),
             ),
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
           ],
           if (_sent) ...[
             const SizedBox(height: 12),
@@ -146,7 +148,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             controller: _token,
             decoration: const InputDecoration(
               labelText: 'Reset token',
-              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
@@ -155,16 +156,18 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             obscureText: true,
             decoration: const InputDecoration(
               labelText: 'New password',
-              border: OutlineInputBorder(),
             ),
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
           ],
           if (_done) ...[
             const SizedBox(height: 12),
-            const Text('Password updated. You can sign in now.'),
+            const Text('Password updated. You can sign in to Ember now.'),
             TextButton(
               onPressed: () => context.go('/'),
               child: const Text('Back to sign in'),

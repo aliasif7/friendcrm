@@ -61,15 +61,14 @@ class _SignupScreenState extends State<SignupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Create account')),
+      appBar: AppBar(title: const Text('Join Ember')),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
           TextField(
             controller: _name,
             decoration: const InputDecoration(
-              labelText: 'Display name (optional)',
-              border: OutlineInputBorder(),
+              labelText: 'Your name (optional)',
             ),
           ),
           const SizedBox(height: 12),
@@ -78,7 +77,6 @@ class _SignupScreenState extends State<SignupScreen> {
             keyboardType: TextInputType.emailAddress,
             decoration: const InputDecoration(
               labelText: 'Email',
-              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
@@ -87,12 +85,14 @@ class _SignupScreenState extends State<SignupScreen> {
             obscureText: true,
             decoration: const InputDecoration(
               labelText: 'Password (min 8 characters)',
-              border: OutlineInputBorder(),
             ),
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
           ],
           const SizedBox(height: 20),
           FilledButton(

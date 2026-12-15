@@ -40,7 +40,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Contacts'),
+        title: const Text('People'),
         actions: [
           TextButton(
             onPressed: () => context.push('/archive'),
@@ -61,7 +61,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
               decoration: InputDecoration(
                 hintText: 'Search by name',
                 prefixIcon: const Icon(Icons.search),
-                border: const OutlineInputBorder(),
                 suffixIcon: _search.text.isEmpty
                     ? null
                     : IconButton(
@@ -87,25 +86,28 @@ class _ContactsScreenState extends State<ContactsScreen> {
                         Center(
                           child: Text(
                             state.loadingContacts
-                                ? 'Loading…'
-                                : 'No active contacts yet',
+                                ? 'Gathering people…'
+                                : 'No one here yet',
+                            style: Theme.of(context).textTheme.bodyLarge,
                           ),
                         ),
                         if (!state.loadingContacts)
                           Center(
                             child: TextButton(
                               onPressed: () => context.push('/contacts/new'),
-                              child: const Text('Add a contact'),
+                              child: const Text('Add someone'),
                             ),
                           ),
                       ],
                     )
                   : ListView.builder(
+                      padding: const EdgeInsets.only(bottom: 88),
                       itemCount: contacts.length,
                       itemBuilder: (context, i) {
                         final c = contacts[i];
                         return ContactTile(
                           contact: c,
+                          pulse: state.recentlyLogged(c.id),
                           onTap: () => context.push('/contacts/${c.id}'),
                         );
                       },
