@@ -20,6 +20,7 @@ dependencies:
   flutter_local_notifications: ^18.0.1
   timezone: ^0.10.0
   image_picker: ^1.1.2
+  image: ^4.13.1
   flutter_native_contact_picker: 0.0.11
 
 dev_dependencies:

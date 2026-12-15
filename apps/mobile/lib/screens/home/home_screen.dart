@@ -26,6 +26,51 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Future<void> _showAddSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: Text(
+                    'Bring someone closer',
+                    style: Theme.of(sheetContext).textTheme.titleMedium,
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.person_add_alt_1_outlined),
+                  title: const Text('Add manually'),
+                  subtitle: const Text('Type a name and a few notes'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    context.push('/contacts/new');
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.import_contacts_outlined),
+                  title: const Text('From contacts'),
+                  subtitle: const Text('Choose people from your phone book'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    context.push('/contacts/import');
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<ContactsState>();
@@ -47,7 +92,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/contacts/new'),
+        onPressed: _showAddSheet,
         icon: const Icon(Icons.person_add_alt_1_outlined),
         label: const Text('Add someone'),
       ),
@@ -115,13 +160,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             const SizedBox(height: 20),
                             FilledButton(
-                              onPressed: () => context.push('/contacts/new'),
+                              onPressed: _showAddSheet,
                               child: const Text('Add someone'),
-                            ),
-                            const SizedBox(height: 8),
-                            OutlinedButton(
-                              onPressed: () => context.push('/contacts/import'),
-                              child: const Text('From your phone'),
                             ),
                           ],
                         )

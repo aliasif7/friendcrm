@@ -8,6 +8,7 @@ import '../../services/device_contacts_service.dart';
 import '../../state/contacts_state.dart';
 import '../../theme/ember_theme.dart';
 import '../../widgets/ember_loader.dart';
+import '../../widgets/same_person_dialog.dart';
 
 /// Pick people from the phone book via the OS picker and bring them into Ember.
 ///
@@ -102,14 +103,22 @@ class _ImportContactsScreenState extends State<ImportContactsScreen> {
       var added = 0;
       var already = 0;
       var duplicates = 0;
+      var possibleMatches = 0;
       for (final candidate in picked) {
-        if (_index.alreadyExists(candidate)) {
+        if (_index.isNameOnlyDuplicate(candidate)) {
           already++;
           continue;
         }
         if (_stagedIds.contains(candidate.id)) {
           duplicates++;
           continue;
+        }
+        if (_index.findDetailMatch(
+              phone: candidate.phone,
+              email: candidate.email,
+            ) !=
+            null) {
+          possibleMatches++;
         }
         _staged.add(candidate);
         _stagedIds.add(candidate.id);
@@ -123,6 +132,13 @@ class _ImportContactsScreenState extends State<ImportContactsScreen> {
       if (added > 0) {
         parts.add(
           added == 1 ? 'Added 1 person to bring in' : 'Added $added people to bring in',
+        );
+      }
+      if (possibleMatches > 0) {
+        parts.add(
+          possibleMatches == 1
+              ? '1 may already be in Ember. We will ask before saving'
+              : '$possibleMatches may already be in Ember. We will ask before saving',
         );
       }
       if (already > 0) {
@@ -172,30 +188,81 @@ class _ImportContactsScreenState extends State<ImportContactsScreen> {
       await _refreshEmberIndex();
       if (!mounted) return;
 
-      final bodies = <Map<String, dynamic>>[];
-      for (final candidate in _staged) {
-        if (_index.alreadyExists(candidate)) continue;
-        bodies.add(emberBodyFromDeviceContact(candidate));
-        _index.rememberImported(
-          name: candidate.name,
+      final contactsState = context.read<ContactsState>();
+      final broughtIn = <String>[];
+      var failures = 0;
+      var skipped = 0;
+      var merged = 0;
+
+      for (final candidate in List.of(_staged)) {
+        if (_index.isNameOnlyDuplicate(candidate)) {
+          skipped++;
+          continue;
+        }
+
+        final body = emberBodyFromDeviceContact(candidate);
+        final match = _index.findDetailMatch(
           phone: candidate.phone,
           email: candidate.email,
         );
-      }
 
-      final contactsState = context.read<ContactsState>();
-      final created = <String>[];
-      var failures = 0;
-      for (final body in bodies) {
+        if (match != null) {
+          final choice = await showSamePersonConfirmDialog(
+            context: context,
+            incomingName: candidate.name,
+            match: match,
+          );
+          if (!mounted) return;
+          if (choice == null) {
+            skipped++;
+            continue;
+          }
+          if (choice == SamePersonChoice.samePerson) {
+            try {
+              final patch = mergeIncomingIntoExisting(match.contact, body);
+              if (patch.isNotEmpty) {
+                final updated =
+                    await contactsState.updateContact(match.contact.id, patch);
+                _index.rememberImported(
+                  name: updated.name,
+                  phone: updated.phone,
+                  email: updated.email,
+                  asContact: updated,
+                );
+              } else {
+                _index.rememberImported(
+                  name: match.contact.name,
+                  phone: match.contact.phone,
+                  email: match.contact.email,
+                  asContact: match.contact,
+                );
+              }
+              merged++;
+              broughtIn.add(match.contact.name);
+            } catch (_) {
+              failures++;
+            }
+            continue;
+          }
+          // Different people — fall through to create.
+        }
+
         try {
           final contact =
               await contactsState.createContact(body, refreshLists: false);
-          created.add(contact.name);
+          broughtIn.add(contact.name);
+          _index.rememberImported(
+            name: contact.name,
+            phone: contact.phone,
+            email: contact.email,
+            asContact: contact,
+          );
         } catch (_) {
           failures++;
         }
       }
-      if (created.isNotEmpty) {
+
+      if (broughtIn.isNotEmpty) {
         await Future.wait([
           contactsState.refreshHome(),
           contactsState.refreshContacts(),
@@ -203,9 +270,9 @@ class _ImportContactsScreenState extends State<ImportContactsScreen> {
       }
       if (!mounted) return;
 
-      if (created.isEmpty) {
+      if (broughtIn.isEmpty) {
         setState(() {
-          _error = bodies.isEmpty
+          _error = failures == 0 && skipped > 0
               ? 'Those people are already in Ember.'
               : 'Could not bring those people in just now. Try again in a moment.';
           _importing = false;
@@ -213,16 +280,26 @@ class _ImportContactsScreenState extends State<ImportContactsScreen> {
         return;
       }
 
-      final label = failures > 0
-          ? (created.length == 1
-              ? 'Brought ${created.first} in; a few could not be added'
-              : 'Brought ${created.length} people in; a few could not be added')
-          : (created.length == 1
-              ? 'Brought ${created.first} into Ember'
-              : 'Brought ${created.length} people into Ember');
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(label)));
+      final parts = <String>[];
+      if (merged > 0 && merged == broughtIn.length) {
+        parts.add(
+          merged == 1
+              ? 'Kept ${broughtIn.first} as one person'
+              : 'Kept $merged people as matches already in Ember',
+        );
+      } else if (broughtIn.length == 1) {
+        parts.add('Brought ${broughtIn.first} into Ember');
+      } else {
+        parts.add('Brought ${broughtIn.length} people into Ember');
+      }
+      if (failures > 0) {
+        parts.add('a few could not be added');
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(parts.join(' · '))),
+      );
       if (context.canPop()) {
-        context.pop(created.length);
+        context.pop(broughtIn.length);
       } else {
         context.go('/contacts');
       }

@@ -12,6 +12,7 @@ import '../../theme/warm_copy.dart';
 import '../../theme/warmth.dart';
 import '../../widgets/ember_loader.dart';
 import '../../widgets/glow_avatar.dart';
+import '../../widgets/reach_out_chart.dart';
 
 class ContactDetailScreen extends StatefulWidget {
   const ContactDetailScreen({super.key, required this.contactId});
@@ -170,7 +171,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
 
       final source =
           action == 'camera' ? ImageSource.camera : ImageSource.gallery;
-      final encoded = await _photoPicker.pick(source: source);
+      final encoded = await _photoPicker.pick(source: source, context: context);
       if (encoded == null || !mounted) return;
 
       final updated = await context.read<ContactsState>().updateContact(
@@ -381,21 +382,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                       const SizedBox(height: 16),
                       Text('Times you reached out', style: theme.textTheme.titleMedium),
                       const SizedBox(height: 8),
-                      if (_history.isEmpty)
-                        Text(
-                          'Nothing noted yet.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        )
-                      else
-                        ..._history.map(
-                          (e) => ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(DateFormat.yMMMd().add_jm().format(e.contactedAt.toLocal())),
-                            subtitle: e.note == null || e.note!.isEmpty ? null : Text(e.note!),
-                          ),
-                        ),
+                      ReachOutChart(events: _history),
                     ],
                   ),
                 ),

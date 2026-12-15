@@ -7,11 +7,13 @@ import 'package:provider/provider.dart';
 import '../../models/cadence.dart';
 import '../../models/contact.dart';
 import '../../services/api_client.dart';
+import '../../services/contact_import_matcher.dart';
 import '../../services/contact_photo_picker.dart';
 import '../../state/contacts_state.dart';
 import '../../theme/warmth.dart';
 import '../../widgets/ember_loader.dart';
 import '../../widgets/glow_avatar.dart';
+import '../../widgets/same_person_dialog.dart';
 
 class ContactFormScreen extends StatefulWidget {
   const ContactFormScreen({super.key, this.contactId});
@@ -134,7 +136,7 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
     try {
       final source =
           action == 'camera' ? ImageSource.camera : ImageSource.gallery;
-      final encoded = await _photoPicker.pick(source: source);
+      final encoded = await _photoPicker.pick(source: source, context: context);
       if (encoded == null || !mounted) return;
       setState(() {
         _photoData = encoded;
@@ -160,6 +162,18 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
     });
   }
 
+  Future<ExistingContactIndex> _loadDuplicateIndex() async {
+    final state = context.read<ContactsState>();
+    await Future.wait([
+      state.refreshContacts(),
+      state.refreshContacts(status: 'archived'),
+    ]);
+    return ExistingContactIndex.fromContacts([
+      ...state.active,
+      ...state.archived,
+    ]);
+  }
+
   Future<void> _save() async {
     setState(() {
       _saving = true;
@@ -182,8 +196,55 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
         body['photoData'] = null;
       }
       final state = context.read<ContactsState>();
+
+      final index = await _loadDuplicateIndex();
+      if (!mounted) return;
+      final match = index.findDetailMatch(
+        phone: body['phone'] as String?,
+        email: body['email'] as String?,
+        excludeId: widget.contactId,
+      );
+
+      var createAsNew = widget.contactId == null;
+      Contact? mergeTarget;
+      if (match != null) {
+        final choice = await showSamePersonConfirmDialog(
+          context: context,
+          incomingName: body['name'] as String,
+          match: match,
+        );
+        if (!mounted) return;
+        if (choice == null) {
+          setState(() => _saving = false);
+          return;
+        }
+        if (choice == SamePersonChoice.samePerson) {
+          createAsNew = false;
+          mergeTarget = match.contact;
+        }
+      }
+
       final Contact contact;
-      if (widget.contactId == null) {
+      if (mergeTarget != null) {
+        final patch = mergeIncomingIntoExisting(mergeTarget, body);
+        // Keep cadence / last-talked from the form when merging a new entry in.
+        if (widget.contactId == null) {
+          if (body['cadenceDays'] != null && mergeTarget.cadenceDays == null) {
+            patch['cadenceDays'] = body['cadenceDays'];
+          }
+          if (body['lastContactedAt'] != null &&
+              mergeTarget.lastContactedAt == null) {
+            patch['lastContactedAt'] = body['lastContactedAt'];
+          }
+          if (body['preferredChannel'] != null &&
+              mergeTarget.preferredChannel == null) {
+            patch['preferredChannel'] = body['preferredChannel'];
+          }
+        }
+        contact = patch.isEmpty
+            ? mergeTarget
+            : await state.updateContact(mergeTarget.id, patch);
+      } else if (createAsNew) {
         contact = await state.createContact(body);
       } else {
         contact = await state.updateContact(widget.contactId!, body);
