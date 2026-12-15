@@ -120,7 +120,7 @@ See `services/api/.env.example` for a full template.
 ### MVP product rules (server)
 
 - New contacts with a cadence and **no** `lastContactedAt` are **due immediately** (`nextDueAt = now`).
-- **Snooze** (`POST /contacts/:id/snooze` with `days` 1|3|7) defers `nextDueAt` only — does **not** log a reach-out or change `lastContactedAt`. Never-contacted people leave Due/Overdue until the snooze ends.
+- **Snooze** (`POST /contacts/:id/snooze` with `days` 1|3|7) defers `nextDueAt` only — does **not** change `lastContactedAt`. Records a timeline event with `kind: snooze` (chart shows it; hello count does not rise). Never-contacted people leave Due/Overdue until the snooze ends. Home reach-out rows offer one-tap reached-out and defer.
 - Warmth / Home buckets: Overdue (never contacted while due, or past due by ≥ one cadence), Due, Upcoming (within 7 days).
 - One push per contact per due cycle (`NotificationLog` uniqueness on `contactId + dueCycleKey`).
 - Optional **daily reminder** (`dailyReminderEnabled`, default off). When on, the worker sends one FCM push per local day at or after `dailyReminderTime` (`HH:MM`, default `09:00`) in the user's timezone. Delivery lands on the next worker tick (about 15 minutes by default).

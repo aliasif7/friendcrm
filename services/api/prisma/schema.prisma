@@ -97,13 +97,22 @@ model Contact {
   @@map("contacts")
 }
 
+enum ReachOutKind {
+  reach_out
+  snooze
+}
+
 model ReachOutEvent {
-  id          String   @id @default(uuid()) @db.Uuid
-  contactId   String   @map("contact_id") @db.Uuid
-  userId      String   @map("user_id") @db.Uuid
-  contactedAt DateTime @default(now()) @map("contacted_at")
-  note        String?  @db.VarChar(500)
-  createdAt   DateTime @default(now()) @map("created_at")
+  id          String       @id @default(uuid()) @db.Uuid
+  contactId   String       @map("contact_id") @db.Uuid
+  userId      String       @map("user_id") @db.Uuid
+  /// reach_out = messaged; snooze = deferred nudge (does not count as a hello).
+  kind        ReachOutKind @default(reach_out)
+  contactedAt DateTime     @default(now()) @map("contacted_at")
+  note        String?      @db.VarChar(500)
+  /// Set when kind = snooze (1 | 3 | 7).
+  snoozeDays  Int?         @map("snooze_days")
+  createdAt   DateTime     @default(now()) @map("created_at")
 
   contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)

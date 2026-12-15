@@ -13,6 +13,7 @@ import '../../theme/warmth.dart';
 import '../../widgets/ember_loader.dart';
 import '../../widgets/glow_avatar.dart';
 import '../../widgets/reach_out_chart.dart';
+import '../../widgets/snooze_sheet.dart';
 
 class ContactDetailScreen extends StatefulWidget {
   const ContactDetailScreen({super.key, required this.contactId});
@@ -86,46 +87,14 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
   }
 
   Future<void> _snooze() async {
-    final days = await showModalBottomSheet<int>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            const ListTile(
-              title: Text('Remind me later'),
-              subtitle: Text('Defers the nudge — does not log that you talked'),
-            ),
-            ListTile(
-              title: const Text('Remind me tomorrow'),
-              onTap: () => Navigator.pop(ctx, 1),
-            ),
-            ListTile(
-              title: const Text('In three days'),
-              onTap: () => Navigator.pop(ctx, 3),
-            ),
-            ListTile(
-              title: const Text('Next week'),
-              onTap: () => Navigator.pop(ctx, 7),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
+    final days = await showSnoozeSheet(context);
     if (days == null || !mounted) return;
     try {
       await context.read<ContactsState>().snooze(widget.contactId, days);
       await _reload();
       if (!mounted) return;
-      final label = days == 1
-          ? 'tomorrow'
-          : days == 3
-              ? 'in three days'
-              : 'next week';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Okay — I\'ll nudge you $label.')),
+        SnackBar(content: Text('Okay — I\'ll nudge you ${snoozeLabel(days)}.')),
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -398,7 +367,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      Text('Times you reached out', style: theme.textTheme.titleMedium),
+                      Text('Hellos and reminders', style: theme.textTheme.titleMedium),
                       const SizedBox(height: 8),
                       ReachOutChart(events: _history),
                     ],

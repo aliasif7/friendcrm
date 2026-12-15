@@ -25,7 +25,7 @@ Documented in code headers on `src/lib/cadence.ts` and `src/jobs/dueNotification
 
 - `cadenceDays` null → no reminders; Home lists under `warm` (no silent omissions).
 - Cadence + no `lastContactedAt` → `nextDueAt = now` (due immediately).
-- Snooze moves `nextDueAt` forward only (no ReachOutEvent, no `lastContactedAt` change); never-contacted contacts leave the overdue bucket while snoozed.
+- Snooze moves `nextDueAt` forward only (no `lastContactedAt` change) and writes a `kind=snooze` timeline event (not counted as a hello); never-contacted contacts leave the overdue bucket while snoozed.
 - Warmth ≠ Home: warmth has no `upcoming`; Home uses `upcoming` for due within 7 days.
 - Overdue = past due by ≥ one full cadence, or never contacted while still due.
 - Worker: one push per `(contactId, nextDueAt ISO)` cycle; title `Time to reach out to {name}`; payload `{ contactId }` only (no full notes).

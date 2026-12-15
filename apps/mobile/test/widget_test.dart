@@ -6,6 +6,37 @@ import 'package:friend_crm/theme/warm_copy.dart';
 import 'package:friend_crm/theme/warmth.dart';
 
 void main() {
+  test('ReachOutEvent distinguishes snooze from hello', () {
+    final hello = ReachOutEvent.fromJson({
+      'id': '00000000-0000-0000-0000-000000000011',
+      'contactId': '00000000-0000-0000-0000-000000000001',
+      'kind': 'reach_out',
+      'contactedAt': '2026-12-07T00:00:00.000Z',
+      'note': 'Coffee',
+    });
+    expect(hello.isReachOut, isTrue);
+    expect(hello.isSnooze, isFalse);
+
+    final defer = ReachOutEvent.fromJson({
+      'id': '00000000-0000-0000-0000-000000000012',
+      'contactId': '00000000-0000-0000-0000-000000000001',
+      'kind': 'snooze',
+      'contactedAt': '2026-12-08T00:00:00.000Z',
+      'snoozeDays': 3,
+    });
+    expect(defer.isSnooze, isTrue);
+    expect(defer.isReachOut, isFalse);
+    expect(defer.snoozeDays, 3);
+
+    final legacy = ReachOutEvent.fromJson({
+      'id': '00000000-0000-0000-0000-000000000013',
+      'contactId': '00000000-0000-0000-0000-000000000001',
+      'contactedAt': '2026-12-09T00:00:00.000Z',
+    });
+    expect(legacy.kind, 'reach_out');
+    expect(legacy.isReachOut, isTrue);
+  });
+
   test('Contact.fromJson parses warmth, photo, and dates', () {
     final contact = Contact.fromJson({
       'id': '00000000-0000-0000-0000-000000000001',

@@ -80,8 +80,10 @@ export function serializeReachOut(event: ReachOutEvent) {
   return {
     id: event.id,
     contactId: event.contactId,
+    kind: event.kind,
     contactedAt: event.contactedAt.toISOString(),
     note: event.note,
+    snoozeDays: event.snoozeDays ?? null,
     createdAt: event.createdAt.toISOString(),
   };
 }

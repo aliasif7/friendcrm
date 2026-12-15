@@ -292,6 +292,7 @@ router.post(
         data: {
           contactId: existing.id,
           userId,
+          kind: "reach_out",
           contactedAt,
           note: body.note ?? null,
         },
@@ -332,7 +333,11 @@ router.get(
   }),
 );
 
-/** Defer the next nudge (PRD §8.4). Does not set lastContactedAt or create a ReachOutEvent. */
+/**
+ * Defer the next nudge (PRD §8.4).
+ * Advances nextDueAt only — never lastContactedAt.
+ * Records a kind=snooze timeline event so the chart can show defer ≠ hello.
+ */
 router.post(
   "/:id/snooze",
   asyncHandler(async (req, res) => {
@@ -350,13 +355,30 @@ router.post(
       throw new AppError(422, "no_cadence", "Contact has no cadence");
     }
 
-    const nextDueAt = addDays(new Date(), body.days);
-    const contact = await prisma.contact.update({
-      where: { id: existing.id },
-      // Only nextDueAt — never lastContactedAt (that would mean "we talked").
-      data: { nextDueAt },
+    const now = new Date();
+    const nextDueAt = addDays(now, body.days);
+    const result = await prisma.$transaction(async (tx) => {
+      const event = await tx.reachOutEvent.create({
+        data: {
+          contactId: existing.id,
+          userId,
+          kind: "snooze",
+          contactedAt: now,
+          snoozeDays: body.days,
+          note: null,
+        },
+      });
+      const contact = await tx.contact.update({
+        where: { id: existing.id },
+        // Only nextDueAt — never lastContactedAt (that would mean "we talked").
+        data: { nextDueAt },
+      });
+      return { event, contact };
     });
-    return res.json({ contact: serializeContact(contact) });
+    return res.json({
+      contact: serializeContact(result.contact),
+      reachOut: serializeReachOut(result.event),
+    });
   }),
 );
 
