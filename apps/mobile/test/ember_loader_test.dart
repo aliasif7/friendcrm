@@ -25,9 +25,12 @@ void main() {
     expect(find.byType(EmberMark), findsOneWidget);
     expect(find.text('Gathering people…'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(CustomPaint), findsWidgets);
 
+    // Breathe (~360ms) + spin controllers both tick without throwing.
     await tester.pump(const Duration(milliseconds: 180));
     await tester.pump(const Duration(milliseconds: 180));
+    await tester.pump(const Duration(milliseconds: 800));
   });
 
   testWidgets('EmberSplashScreen is midnight with wordmark', (tester) async {
@@ -43,7 +46,9 @@ void main() {
     expect(find.text('Ember'), findsOneWidget);
     expect(find.byType(EmberMark), findsOneWidget);
     expect(find.byType(EmberLoader), findsOneWidget);
+    expect(find.byType(CustomPaint), findsWidgets);
 
     await tester.pump(const Duration(milliseconds: 360));
+    await tester.pump(const Duration(milliseconds: 800));
   });
 }
