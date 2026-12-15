@@ -18,22 +18,53 @@ String lastTalkedNote(Contact contact, {DateTime? now}) {
   return 'Last talked ${months[local.month - 1]} ${local.day}';
 }
 
-String suggestedNudge(Contact contact) {
+/// Relative time until a hello is due, e.g. "in 3 days".
+String timeUntilReachOut(Contact contact, {DateTime? now}) {
+  final due = contact.nextDueAt;
+  if (due == null) return '';
+  final clock = now ?? DateTime.now();
+  final diff = due.toLocal().difference(clock);
+  if (diff.isNegative) return 'now';
+  if (diff.inHours < 1) return 'soon';
+  if (diff.inHours < 24) {
+    final hours = diff.inHours;
+    return hours == 1 ? 'in 1 hour' : 'in $hours hours';
+  }
+  final days = diff.inDays;
+  if (days <= 0) return 'today';
+  if (days == 1) return 'in 1 day';
+  return 'in $days days';
+}
+
+String suggestedNudge(Contact contact, {DateTime? now}) {
   if (contact.archivedAt != null) return 'Resting in the archive';
+
+  final bucket = contact.homeBucket;
+  if (bucket == 'upcoming') {
+    final left = timeUntilReachOut(contact, now: now);
+    return left.isEmpty ? 'A hello soon would be lovely' : 'Hello $left';
+  }
+  if (bucket == 'overdue' || contact.warmth == 'never') {
+    return "It's been a while with ${contact.name}";
+  }
+  if (bucket == 'due' || contact.warmth == 'due') {
+    return 'A good moment to say hello';
+  }
+  if (contact.warmth == 'no_cadence' || contact.cadenceDays == null) {
+    return 'No reminder set — reach out whenever it feels right';
+  }
+  if (bucket == 'ok' || contact.warmth == 'warm') {
+    return 'Connection feels steady';
+  }
+
   final glow = glowWarmthFor(warmth: contact.warmth, homeBucket: contact.homeBucket);
   switch (glow) {
-    case GlowWarmth.cold:
-      return "It's been a while with ${contact.name}";
-    case GlowWarmth.cooling:
-      if (contact.homeBucket == 'upcoming') {
-        return 'A hello soon would be lovely';
-      }
-      if (contact.warmth == 'no_cadence') {
-        return 'No reminder set — reach out whenever it feels right';
-      }
-      return 'A good moment to say hello';
     case GlowWarmth.warm:
-      return 'Still glowing';
+      return 'A good moment to say hello';
+    case GlowWarmth.cooling:
+      return 'A hello soon would be lovely';
+    case GlowWarmth.cold:
+      return 'Connection feels steady';
   }
 }
 
@@ -41,22 +72,25 @@ String warmthLabel(Contact contact) {
   final glow = glowWarmthFor(warmth: contact.warmth, homeBucket: contact.homeBucket);
   switch (glow) {
     case GlowWarmth.warm:
-      return 'Warm';
+      return 'Reach out';
     case GlowWarmth.cooling:
-      return 'Cooling';
+      return 'Coming up';
     case GlowWarmth.cold:
-      return 'Quiet';
+      return 'Warm';
   }
 }
 
 String homeSectionTitle(String bucket) {
   switch (bucket) {
+    case 'reach_out':
     case 'overdue':
-      return "It's been a while";
     case 'due':
-      return 'A good time to reach out';
+      return 'Who to message';
     case 'upcoming':
       return 'Coming up';
+    case 'warm':
+    case 'ok':
+      return 'Warm connections';
     default:
       return bucket;
   }

@@ -4,7 +4,7 @@ import { toZonedTime, fromZonedTime } from "date-fns-tz";
 /**
  * Cadence / warmth / home-bucket rules (PRD §§7.4, 8).
  *
- * - cadenceDays null → no reminders; warmth = no_cadence; excluded from Home.
+ * - cadenceDays null → no reminders; warmth = no_cadence; Home lists under warm.
  * - New contact with cadence and no lastContactedAt → nextDueAt = now (due immediately).
  * - After a reach-out / last contact: nextDueAt = start of local day(lastContactedAt + cadenceDays)
  *   in the user's IANA timezone.
@@ -89,8 +89,8 @@ export function computeWarmth(input: {
 }
 
 /**
- * Home section membership. Returns null when the contact should not appear on Home
- * (archived or no cadence).
+ * Home section membership. Returns null when archived or when there is no cadence
+ * (client still lists no-cadence people under Home "warm").
  */
 export function homeBucket(input: {
   cadenceDays: number | null | undefined;

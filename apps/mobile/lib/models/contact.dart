@@ -1,7 +1,8 @@
 /// Contact DTO from `/v1/contacts` and `/v1/home`.
 ///
 /// [warmth] is PRD relationship state; [homeBucket] is the Home section
-/// (`overdue` / `due` / `upcoming` / `ok`) and may be null when not listed.
+/// (`overdue` / `due` / `upcoming` / `ok`) and may be null when not listed
+/// (e.g. no cadence — still shown under Warm connections on Home).
 class Contact {
   Contact({
     required this.id,
@@ -16,6 +17,7 @@ class Contact {
     this.nextDueAt,
     this.archivedAt,
     this.mutedUntil,
+    this.photoData,
     required this.warmth,
     this.homeBucket,
     required this.createdAt,
@@ -34,6 +36,8 @@ class Contact {
   final DateTime? nextDueAt;
   final DateTime? archivedAt;
   final DateTime? mutedUntil;
+  /// Base64-encoded JPEG/PNG for the avatar (no data-URI prefix).
+  final String? photoData;
   /// API warmth — never use `upcoming` here (that is [homeBucket] only).
   final String warmth;
   final String? homeBucket;
@@ -59,6 +63,7 @@ class Contact {
       nextDueAt: parse(json['nextDueAt']),
       archivedAt: parse(json['archivedAt']),
       mutedUntil: parse(json['mutedUntil']),
+      photoData: json['photoData'] as String?,
       warmth: json['warmth'] as String? ?? 'no_cadence',
       homeBucket: json['homeBucket'] as String?,
       createdAt: DateTime.parse(json['createdAt'] as String),
@@ -95,6 +100,7 @@ class HomeBuckets {
     required this.overdue,
     required this.due,
     required this.upcoming,
+    this.warm = const [],
     this.activeCount = 0,
     this.okCount = 0,
   });
@@ -103,14 +109,38 @@ class HomeBuckets {
   final List<Contact> due;
   final List<Contact> upcoming;
 
+  /// Warm / on-cadence / no-cadence people — everyone not due or upcoming.
+  final List<Contact> warm;
+
   /// Non-archived contacts (any cadence). Drives first-contact empty state.
   final int activeCount;
 
-  /// Cadenced contacts that are warm / not due within 7 days (not listed on Home).
+  /// Cadenced contacts that are warm / not due within 7 days.
   final int okCount;
 
+  /// People who need a message now, overdue first then due, by nextDueAt.
+  List<Contact> get reachOut {
+    final list = [...overdue, ...due];
+    list.sort((a, b) {
+      final aOverdue = a.homeBucket == 'overdue' || a.warmth == 'overdue' || a.warmth == 'never';
+      final bOverdue = b.homeBucket == 'overdue' || b.warmth == 'overdue' || b.warmth == 'never';
+      if (aOverdue != bOverdue) return aOverdue ? -1 : 1;
+      final aDue = a.nextDueAt;
+      final bDue = b.nextDueAt;
+      if (aDue == null && bDue == null) {
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      }
+      if (aDue == null) return 1;
+      if (bDue == null) return -1;
+      final byDue = aDue.compareTo(bDue);
+      if (byDue != 0) return byDue;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    return list;
+  }
+
   bool get bucketsEmpty =>
-      overdue.isEmpty && due.isEmpty && upcoming.isEmpty;
+      overdue.isEmpty && due.isEmpty && upcoming.isEmpty && warm.isEmpty;
 
   bool get hasAnyContacts => activeCount > 0;
 
@@ -129,6 +159,7 @@ class HomeBuckets {
       overdue: list('overdue'),
       due: list('due'),
       upcoming: list('upcoming'),
+      warm: list('warm'),
       activeCount: asInt(json['activeCount']),
       okCount: asInt(json['okCount']),
     );

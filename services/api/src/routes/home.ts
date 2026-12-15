@@ -13,15 +13,13 @@ router.get(
   asyncHandler(async (req, res) => {
     const userId = (req as AuthedRequest).userId;
 
-    // Active contacts (any cadence) — used by the client so "first contact" empty
-    // state is not shown when Home buckets are empty but Contacts already has people
-    // (e.g. no cadence, or homeBucket === "ok").
+    // Every active contact appears on Home (reach-out, upcoming, or warm).
     const [activeCount, contacts] = await Promise.all([
       prisma.contact.count({
         where: { userId, archivedAt: null },
       }),
       prisma.contact.findMany({
-        where: { userId, archivedAt: null, cadenceDays: { not: null } },
+        where: { userId, archivedAt: null },
         orderBy: [{ nextDueAt: "asc" }, { name: "asc" }],
       }),
     ]);
@@ -30,6 +28,7 @@ router.get(
     const overdue = [];
     const due = [];
     const upcoming = [];
+    const warm = [];
     let okCount = 0;
 
     for (const c of contacts) {
@@ -44,10 +43,16 @@ router.get(
       if (bucket === "overdue") overdue.push(dto);
       else if (bucket === "due") due.push(dto);
       else if (bucket === "upcoming") upcoming.push(dto);
-      else if (bucket === "ok") okCount += 1;
+      else {
+        // ok, or no cadence — shown under Warm connections (no silent omissions).
+        warm.push(dto);
+        if (bucket === "ok") okCount += 1;
+      }
     }
 
-    return res.json({ overdue, due, upcoming, activeCount, okCount });
+    warm.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+
+    return res.json({ overdue, due, upcoming, warm, activeCount, okCount });
   }),
 );
 

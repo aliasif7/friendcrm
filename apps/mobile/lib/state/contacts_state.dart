@@ -8,7 +8,7 @@ class ContactsState extends ChangeNotifier {
 
   final ApiClient _client;
 
-  HomeBuckets home = HomeBuckets(overdue: [], due: [], upcoming: []);
+  HomeBuckets home = HomeBuckets(overdue: [], due: [], upcoming: [], warm: []);
   List<Contact> active = [];
   List<Contact> archived = [];
   bool loadingHome = false;
@@ -113,6 +113,7 @@ class ContactsState extends ChangeNotifier {
     final overdue = _withoutId(home.overdue, contact.id);
     final due = _withoutId(home.due, contact.id);
     final upcoming = _withoutId(home.upcoming, contact.id);
+    final warm = _withoutId(home.warm, contact.id);
     if (contact.archivedAt == null) {
       switch (contact.homeBucket) {
         case 'overdue':
@@ -121,6 +122,11 @@ class ContactsState extends ChangeNotifier {
           due.insert(0, contact);
         case 'upcoming':
           upcoming.insert(0, contact);
+        case 'ok':
+          warm.insert(0, contact);
+        default:
+          // No cadence (null bucket) still belongs on Home under warm.
+          warm.insert(0, contact);
       }
     }
 
@@ -128,6 +134,7 @@ class ContactsState extends ChangeNotifier {
       overdue: overdue,
       due: due,
       upcoming: upcoming,
+      warm: warm,
       activeCount: home.activeCount,
       okCount: home.okCount,
     );

@@ -204,6 +204,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
           ),
+          const SizedBox(height: 20),
+          Text('Why Ember?', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          Text(
+            'An ember is the quiet glow that stays after a fire — not a blaze, '
+            'just warmth that lasts. Friendships work the same way: a small '
+            'hello now and then keeps the connection alive. Ember helps you '
+            'notice when it is time to reach out, so the people you care about '
+            'stay warm.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  height: 1.45,
+                ),
+          ),
           const SizedBox(height: 16),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -213,34 +227,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onChanged: (v) => theme.setLight(v),
           ),
           const Divider(height: 32),
-          DropdownButtonFormField<String>(
-            // ignore: deprecated_member_use
-            value: _commonZones.contains(_timezone.text) ? _timezone.text : 'UTC',
-            decoration: const InputDecoration(
-              labelText: 'Timezone',
-            ),
-            items: _commonZones
-                .map((z) => DropdownMenuItem(value: z, child: Text(z)))
-                .toList(),
-            onChanged: (v) {
-              if (v != null) {
-                setState(() => _timezone.text = v);
-              }
-            },
-          ),
-          const SizedBox(height: 8),
-          FilledButton(
-            onPressed: _saving ? null : _saveTimezone,
-            child: Text(_saving ? 'Saving…' : 'Save timezone'),
-          ),
-          const Divider(height: 32),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Daily reminder'),
             subtitle: Text(
               user?.dailyReminderEnabled == true
-                  ? 'One reminder a day at the time below, in your timezone'
-                  : 'Off. Turn on for one reminder each day',
+                  ? 'Messages you once a day when at least one person needs a reach-out, at the time below'
+                  : 'Off. When on, messages you once a day if someone needs a reach-out',
             ),
             value: user?.dailyReminderEnabled ?? false,
             onChanged: _savingReminder
@@ -271,6 +264,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           // TEMPORARY: remove TestReminderControl when push testing is done.
           const TestReminderControl(),
+          const Divider(height: 32),
+          Theme(
+            data: Theme.of(context).copyWith(
+              listTileTheme: Theme.of(context).listTileTheme.copyWith(
+                    textColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                    iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: EdgeInsets.zero,
+              title: Text(
+                'Timezone',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+              subtitle: Text(
+                _timezone.text,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              children: [
+                Text(
+                  'Set once for reminder timing. Most people never need to change this.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  // ignore: deprecated_member_use
+                  value: _commonZones.contains(_timezone.text) ? _timezone.text : 'UTC',
+                  decoration: const InputDecoration(
+                    labelText: 'Timezone',
+                    isDense: true,
+                  ),
+                  items: _commonZones
+                      .map((z) => DropdownMenuItem(value: z, child: Text(z)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) {
+                      setState(() => _timezone.text = v);
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: _saving ? null : _saveTimezone,
+                    child: Text(_saving ? 'Saving…' : 'Save timezone'),
+                  ),
+                ),
+              ],
+            ),
+          ),
           const Divider(height: 32),
           OutlinedButton(
             onPressed: () async {
