@@ -7,6 +7,7 @@ import '../../state/contacts_state.dart';
 import '../../theme/ember_theme.dart';
 import '../../theme/warm_copy.dart';
 import '../../widgets/contact_tile.dart';
+import '../../widgets/ember_loader.dart';
 import '../../widgets/ember_mark.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -67,7 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ? ListView(
                   children: const [
                     SizedBox(height: 120),
-                    Center(child: CircularProgressIndicator()),
+                    Center(child: EmberLoader(size: 56)),
                   ],
                 )
               : state.error != null && bucketsEmpty

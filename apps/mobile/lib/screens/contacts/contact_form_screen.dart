@@ -7,6 +7,7 @@ import '../../models/cadence.dart';
 import '../../models/contact.dart';
 import '../../services/api_client.dart';
 import '../../state/contacts_state.dart';
+import '../../widgets/ember_loader.dart';
 
 class ContactFormScreen extends StatefulWidget {
   const ContactFormScreen({super.key, this.contactId});
@@ -144,7 +145,7 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(isEdit ? 'Edit details' : 'Add someone')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: EmberLoader(size: 56))
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [

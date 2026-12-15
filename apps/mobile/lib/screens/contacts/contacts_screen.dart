@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../state/contacts_state.dart';
 import '../../widgets/contact_tile.dart';
+import '../../widgets/ember_loader.dart';
 
 class ContactsScreen extends StatefulWidget {
   const ContactsScreen({super.key});
@@ -83,21 +84,27 @@ class _ContactsScreenState extends State<ContactsScreen> {
                   ? ListView(
                       children: [
                         const SizedBox(height: 64),
-                        Center(
-                          child: Text(
-                            state.loadingContacts
-                                ? 'Gathering people…'
-                                : 'No one here yet',
-                            style: Theme.of(context).textTheme.bodyLarge,
+                        if (state.loadingContacts)
+                          const Center(
+                            child: EmberLoader(
+                              size: 56,
+                              label: 'Gathering people…',
+                            ),
+                          )
+                        else ...[
+                          Center(
+                            child: Text(
+                              'No one here yet',
+                              style: Theme.of(context).textTheme.bodyLarge,
+                            ),
                           ),
-                        ),
-                        if (!state.loadingContacts)
                           Center(
                             child: TextButton(
                               onPressed: () => context.push('/contacts/new'),
                               child: const Text('Add someone'),
                             ),
                           ),
+                        ],
                       ],
                     )
                   : ListView.builder(
