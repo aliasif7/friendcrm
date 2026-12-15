@@ -90,4 +90,43 @@ class PushService extends ChangeNotifier {
     final platform = Platform.isIOS ? 'ios' : 'android';
     await registerDevice(token, platform);
   }
+
+  /// TEMPORARY: used by the Settings test-reminder control.
+  /// Returns an error when permission is off or this device has no push token.
+  Future<({String? error, String? token})> inspectTestReminderTarget() async {
+    if (!_firebaseReady) {
+      return (
+        error:
+            'This device has no push token because Firebase is not configured.',
+        token: null,
+      );
+    }
+
+    final settings = await FirebaseMessaging.instance.getNotificationSettings();
+    final allowed =
+        settings.authorizationStatus == AuthorizationStatus.authorized ||
+            settings.authorizationStatus == AuthorizationStatus.provisional;
+    permissionAsked = true;
+    permissionGranted = allowed;
+    notifyListeners();
+    if (!allowed) {
+      return (
+        error:
+            'Notification permission is off. Enable push notifications, then try again.',
+        token: null,
+      );
+    }
+
+    var token = lastToken;
+    token ??= await FirebaseMessaging.instance.getToken();
+    if (token == null || token.isEmpty) {
+      return (
+        error:
+            'This device has no push token. Enable push notifications, then try again.',
+        token: null,
+      );
+    }
+    lastToken = token;
+    return (error: null, token: token);
+  }
 }

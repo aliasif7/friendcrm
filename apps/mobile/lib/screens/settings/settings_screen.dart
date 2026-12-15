@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../config/api_config.dart';
 import '../../services/push_service.dart';
 import '../../state/auth_state.dart';
+import '../../temporary/test_reminder_control.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -157,6 +158,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: const Text('Enable'),
             ),
           ),
+          // TEMPORARY: remove TestReminderControl when push testing is done.
+          const TestReminderControl(),
           const Divider(height: 32),
           OutlinedButton(
             onPressed: () async {
