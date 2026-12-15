@@ -124,7 +124,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         content: Text(
           ok
               ? 'Gentle reminders are on'
-              : 'Reminders are not available yet (Firebase config missing or permission denied). Device registration is ready once FCM is configured.',
+              : (push.lastError ??
+                  'Reminders are not available yet. Check notification permission, then try Enable again.'),
         ),
       ),
     );
@@ -247,9 +248,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: const Text('Gentle reminders'),
             subtitle: Text(
               push.permissionGranted
-                  ? 'Permission granted${push.lastToken != null ? ' · token registered' : ''}'
+                  ? (push.lastToken != null
+                      ? 'Permission granted · token registered'
+                      : (push.lastError ??
+                          'Permission granted · waiting for push registration'))
                   : push.permissionAsked
-                      ? 'Permission denied or Firebase not configured'
+                      ? (push.lastError ??
+                          'Permission denied or Firebase not configured')
                       : 'Not requested yet',
             ),
             trailing: TextButton(

@@ -8,6 +8,13 @@ import '../services/api_client.dart';
 import '../services/push_service.dart';
 import '../state/auth_state.dart';
 
+String _humanizePushError(Object error) {
+  if (isApnsTokenMissingError(error)) {
+    return kApnsTokenMissingMessage;
+  }
+  return 'Could not schedule the test reminder. Restart the app and try again.';
+}
+
 /// TEMPORARY Settings control for checking push delivery.
 ///
 /// Remove this file and the `TestReminderControl` insertion in Settings when
@@ -71,7 +78,8 @@ class _TestReminderControlState extends State<TestReminderControl> {
     } on ApiException catch (e) {
       _show(e.message, error: true);
     } catch (e) {
-      _show('$e', error: true);
+      // Prefer a clear human message over raw Firebase exception text.
+      _show(_humanizePushError(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
