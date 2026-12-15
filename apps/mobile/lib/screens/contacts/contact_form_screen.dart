@@ -136,7 +136,7 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
     try {
       final source =
           action == 'camera' ? ImageSource.camera : ImageSource.gallery;
-      final encoded = await _photoPicker.pick(source: source);
+      final encoded = await _photoPicker.pick(source: source, context: context);
       if (encoded == null || !mounted) return;
       setState(() {
         _photoData = encoded;

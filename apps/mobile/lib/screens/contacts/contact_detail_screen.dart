@@ -170,7 +170,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
 
       final source =
           action == 'camera' ? ImageSource.camera : ImageSource.gallery;
-      final encoded = await _photoPicker.pick(source: source);
+      final encoded = await _photoPicker.pick(source: source, context: context);
       if (encoded == null || !mounted) return;
 
       final updated = await context.read<ContactsState>().updateContact(
