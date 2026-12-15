@@ -10,7 +10,7 @@ Push is **optional for local API development**. Without credentials the due-noti
 4. **Attach APNs** — Project settings → **Cloud Messaging** → Apple app configuration for the Friend CRM iOS app → upload your existing Apple auth key (**.p8** + **Key ID** + **Team ID** from Apple Developer / App Store Connect). Reuse the same APNs key already used for other apps; do **not** create a second Apple key unless you want to.
 5. **Generate service account** — Project settings → **Service accounts** → **Generate new private key** → save outside git as `services/api/secrets/firebase-service-account.json`.
 6. **Set API env** — in `services/api/.env`, point at that file (or inline vars). See §2. Restart API → `GET /healthz` should show `"push":{"mode":"firebase"}`.
-7. **Device smoke** — real configs on device → Settings → **Enable** push → due contact → worker sends real FCM (not `stubbed`).
+7. **Device smoke** — real configs on device → Settings → turn on **Gentle reminders** → due contact → worker sends real FCM (not `stubbed`).
 
 App IDs must match the repo:
 
@@ -92,7 +92,7 @@ flutter pub get
 # With Firebase config files present:
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000
 
-# Without Firebase files the app still runs; Settings → Enable push no-ops until configs exist.
+# Without Firebase files the app still runs; Settings → Gentle reminders no-ops until configs exist.
 ```
 
 ### Android notes
@@ -117,7 +117,7 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000
 
 1. API `.env` has Friend CRM Firebase creds → `/healthz` shows `push.mode: firebase`.
 2. Real `google-services.json` / `GoogleService-Info.plist` for Friend CRM IDs are in place.
-3. Sign in → Settings → **Enable** notifications → `POST /v1/me/devices` succeeds with a real FCM token.
+3. Sign in → Settings → turn on **Gentle reminders** → `POST /v1/me/devices` succeeds with a real FCM token.
 4. Create a contact with a cadence and no last-contacted (due immediately) → trigger worker (`POST /v1/admin/run-due-notifications` or wait for interval).
 5. Notification arrives; tap opens contact detail (`contactId` in data payload).
 6. Without creds, worker still writes `NotificationLog` with status `stubbed`.

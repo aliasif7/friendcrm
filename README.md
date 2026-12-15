@@ -194,7 +194,7 @@ Create a **dedicated** Firebase project for Friend CRM. Reuse only the existing 
 1. Firebase Console → **Add project** (Friend CRM) → register Android + iOS with the IDs above → download configs (gitignored; see `*.example` placeholders).
 2. Cloud Messaging → upload existing APNs auth key for the Friend CRM iOS app.
 3. Generate a **new** service account for this project; set `FIREBASE_SERVICE_ACCOUNT_PATH` / `_JSON`, or the compatible aliases `GOOGLE_APPLICATION_CREDENTIALS` / `FIREBASE_CLIENT_EMAIL`+`FIREBASE_PRIVATE_KEY`(+`FIREBASE_PROJECT_ID`). Helper: `./scripts/firebase-setup-checklist.sh`
-4. In the app Settings screen, tap **Enable** to request permission and `POST /me/devices`.
+4. In the app Settings screen, turn on **Gentle reminders** to request permission and `POST /me/devices`.
 5. `GET /healthz` reports `push.mode` as `firebase` or `stubbed`.
 
 Without Firebase config, the app still runs; push registration no-ops, and the API worker logs stubbed notifications.

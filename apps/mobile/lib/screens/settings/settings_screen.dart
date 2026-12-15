@@ -115,17 +115,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _saveReminder(time: _formatTime(picked));
   }
 
-  Future<void> _enablePush() async {
+  Future<void> _setGentleReminders(bool enabled) async {
     final push = context.read<PushService>();
-    final ok = await push.requestPermissionAndRegister();
+    if (enabled) {
+      final ok = await push.requestPermissionAndRegister();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? 'Gentle reminders are on'
+                : (push.lastError ??
+                    'Reminders are not available yet. Check notification permission, then try again.'),
+          ),
+        ),
+      );
+      setState(() {});
+      return;
+    }
+
+    final ok = await push.unregister();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           ok
-              ? 'Gentle reminders are on'
+              ? 'Gentle reminders are off'
               : (push.lastError ??
-                  'Reminders are not available yet. Check notification permission, then try Enable again.'),
+                  'Could not turn off gentle reminders. Try again.'),
         ),
       ),
     );
@@ -243,24 +260,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   : () => _pickReminderTime(user?.dailyReminderTime ?? '09:00'),
             ),
           const Divider(height: 32),
-          ListTile(
+          SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Gentle reminders'),
-            subtitle: Text(
-              push.permissionGranted
-                  ? (push.lastToken != null
-                      ? 'Permission granted · token registered'
-                      : (push.lastError ??
-                          'Permission granted · waiting for push registration'))
-                  : push.permissionAsked
-                      ? (push.lastError ??
-                          'Permission denied or Firebase not configured')
-                      : 'Not requested yet',
+            subtitle: const Text(
+              'Warmth and due reach-out nudges via push',
             ),
-            trailing: TextButton(
-              onPressed: _enablePush,
-              child: const Text('Enable'),
-            ),
+            value: push.permissionGranted && push.lastToken != null,
+            onChanged: _setGentleReminders,
           ),
           // TEMPORARY: remove TestReminderControl when push testing is done.
           const TestReminderControl(),

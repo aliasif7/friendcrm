@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
 typedef DeviceRegistrar = Future<void> Function(String token, String platform);
+typedef DeviceUnregistrar = Future<void> Function(String token);
 typedef ContactDeepLinkHandler = void Function(String contactId);
 
 /// Shown when iOS notification permission is granted but APNs never arrives.
@@ -54,9 +55,11 @@ Future<String?> waitForApnsToken({
 class PushService extends ChangeNotifier {
   PushService({
     required this.registerDevice,
+    required this.unregisterDevice,
   });
 
   final DeviceRegistrar registerDevice;
+  final DeviceUnregistrar unregisterDevice;
   ContactDeepLinkHandler? onOpenContact;
 
   bool _firebaseReady = false;
@@ -64,7 +67,7 @@ class PushService extends ChangeNotifier {
   bool permissionGranted = false;
   String? lastToken;
 
-  /// Human-readable reason the last Enable / register attempt failed.
+  /// Human-readable reason the last register / unregister attempt failed.
   /// Prefer this over raw Firebase exception text in the UI.
   String? lastError;
 
@@ -122,7 +125,7 @@ class PushService extends ChangeNotifier {
 
     if (!permissionGranted) {
       lastError =
-          'Notification permission was not granted. Enable notifications for Ember in iOS Settings, then try again.';
+          'Notification permission was not granted. Turn on notifications for Ember in iOS Settings, then try again.';
       notifyListeners();
       return false;
     }
@@ -135,6 +138,37 @@ class PushService extends ChangeNotifier {
     lastToken = token;
     lastError = null;
     await _upsert(token);
+    notifyListeners();
+    return true;
+  }
+
+  /// Stops gentle reminders on this device: drops the server token and FCM token.
+  /// Does not revoke OS notification permission (user can change that in Settings).
+  Future<bool> unregister() async {
+    lastError = null;
+    final token = lastToken;
+    if (token != null) {
+      try {
+        await unregisterDevice(token);
+      } catch (e) {
+        lastError = 'Could not remove this device from gentle reminders.';
+        debugPrint('PushService: unregisterDevice failed: $e');
+        notifyListeners();
+        return false;
+      }
+    }
+
+    if (_firebaseReady) {
+      try {
+        await FirebaseMessaging.instance.deleteToken();
+      } catch (e) {
+        debugPrint('PushService: deleteToken failed: $e');
+      }
+    }
+
+    lastToken = null;
+    permissionGranted = false;
+    lastError = null;
     notifyListeners();
     return true;
   }
@@ -162,7 +196,7 @@ class PushService extends ChangeNotifier {
     permissionGranted = allowed;
     if (!allowed) {
       lastError =
-          'Notification permission is off. Enable push notifications, then try again.';
+          'Notification permission is off. Turn on gentle reminders, then try again.';
       notifyListeners();
       return (error: lastError, token: null);
     }
@@ -173,7 +207,7 @@ class PushService extends ChangeNotifier {
     if (token == null || token.isEmpty) {
       return (
         error: lastError ??
-            'This device has no push token. Enable push notifications, then try again.',
+            'This device has no push token. Turn on gentle reminders, then try again.',
         token: null,
       );
     }
