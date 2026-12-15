@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -18,21 +21,96 @@ import 'state/auth_state.dart';
 import 'state/contacts_state.dart';
 import 'theme/ember_theme.dart';
 import 'theme/theme_controller.dart';
+import 'widgets/ember_loader.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final tokens = TokenStore();
-  final auth = AuthState(tokens);
-  final theme = ThemeController();
-  await theme.load();
-  final push = PushService(
-    registerDevice: auth.registerDevice,
-  );
-  await push.init();
-  await auth.bootstrap();
+  runApp(const EmberBootstrap());
+}
 
-  runApp(
-    MultiProvider(
+/// Shows the branded splash while theme, push, and auth finish starting.
+///
+/// Network / Firebase stalls cannot pin the splash forever: push and auth each
+/// have timeouts, and any failure falls through to the welcome / login route.
+class EmberBootstrap extends StatefulWidget {
+  const EmberBootstrap({super.key});
+
+  @override
+  State<EmberBootstrap> createState() => _EmberBootstrapState();
+}
+
+class _EmberBootstrapState extends State<EmberBootstrap> {
+  static const _minSplash = Duration(milliseconds: 400);
+  static const _themeTimeout = Duration(seconds: 3);
+  static const _pushTimeout = Duration(seconds: 8);
+
+  AuthState? _auth;
+  ThemeController? _theme;
+  PushService? _push;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    final started = DateTime.now();
+    final tokens = TokenStore();
+    final auth = AuthState(tokens);
+    final theme = ThemeController();
+    final push = PushService(registerDevice: auth.registerDevice);
+
+    try {
+      await theme.load().timeout(_themeTimeout);
+    } on TimeoutException {
+      debugPrint('Theme load timed out; continuing with default appearance');
+    } catch (e) {
+      debugPrint('Theme load failed: $e');
+    }
+
+    try {
+      await push.init().timeout(_pushTimeout);
+    } on TimeoutException {
+      debugPrint('Push init timed out; continuing without FCM ready');
+    } catch (e) {
+      debugPrint('Push init failed: $e');
+    }
+
+    // AuthState.bootstrap has its own timeout and clears tokens on failure.
+    await auth.bootstrap();
+
+    final elapsed = DateTime.now().difference(started);
+    if (elapsed < _minSplash) {
+      await Future<void>.delayed(_minSplash - elapsed);
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _auth = auth;
+      _theme = theme;
+      _push = push;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = _auth;
+    final theme = _theme;
+    final push = _push;
+
+    if (auth == null || theme == null || push == null) {
+      return MaterialApp(
+        title: 'Ember',
+        debugShowCheckedModeBanner: false,
+        theme: EmberTheme.light(),
+        darkTheme: EmberTheme.dark(),
+        themeMode: ThemeMode.dark,
+        home: const EmberSplashScreen(),
+      );
+    }
+
+    return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: auth),
         ChangeNotifierProvider(create: (_) => ContactsState(auth.client)),
@@ -40,8 +118,8 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: theme),
       ],
       child: EmberApp(auth: auth, push: push),
-    ),
-  );
+    );
+  }
 }
 
 class EmberApp extends StatefulWidget {

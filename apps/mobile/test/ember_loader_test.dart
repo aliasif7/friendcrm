@@ -1,0 +1,49 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:friend_crm/theme/ember_theme.dart';
+import 'package:friend_crm/widgets/ember_loader.dart';
+import 'package:friend_crm/widgets/ember_mark.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  Widget wrap(Widget child, {ThemeMode mode = ThemeMode.dark}) {
+    return MaterialApp(
+      theme: EmberTheme.light(),
+      darkTheme: EmberTheme.dark(),
+      themeMode: mode,
+      home: Scaffold(body: Center(child: child)),
+    );
+  }
+
+  testWidgets('EmberLoader shows mark and optional label', (tester) async {
+    await tester.pumpWidget(
+      wrap(const EmberLoader(size: 48, label: 'Gathering people…')),
+    );
+    await tester.pump();
+
+    expect(find.byType(EmberMark), findsOneWidget);
+    expect(find.text('Gathering people…'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pump(const Duration(milliseconds: 180));
+  });
+
+  testWidgets('EmberSplashScreen is midnight with wordmark', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: EmberSplashScreen(),
+      ),
+    );
+    await tester.pump();
+
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+    expect(scaffold.backgroundColor, EmberColors.midnight);
+    expect(find.text('Ember'), findsOneWidget);
+    expect(find.byType(EmberMark), findsOneWidget);
+    expect(find.byType(EmberLoader), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 360));
+  });
+}

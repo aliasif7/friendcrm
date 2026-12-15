@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -22,10 +23,17 @@ class ApiClient {
   ApiClient({
     required this.getAccessToken,
     required this.refreshTokens,
-  });
+    this.timeout = defaultTimeout,
+    http.Client? httpClient,
+  }) : _http = httpClient ?? http.Client();
+
+  /// Cap for every outbound HTTP call so cold start cannot hang forever.
+  static const Duration defaultTimeout = Duration(seconds: 12);
 
   final TokenGetter getAccessToken;
   final TokenRefresher refreshTokens;
+  final Duration timeout;
+  final http.Client _http;
 
   Future<Map<String, dynamic>> request(
     String method,
@@ -47,23 +55,13 @@ class ApiClient {
       }
     }
 
-    http.Response res;
     final encoded = body == null ? null : jsonEncode(body);
-    switch (method.toUpperCase()) {
-      case 'GET':
-        res = await http.get(uri, headers: headers);
-        break;
-      case 'POST':
-        res = await http.post(uri, headers: headers, body: encoded);
-        break;
-      case 'PATCH':
-        res = await http.patch(uri, headers: headers, body: encoded);
-        break;
-      case 'DELETE':
-        res = await http.delete(uri, headers: headers, body: encoded);
-        break;
-      default:
-        throw ApiException(400, 'bad_method', 'Unsupported method $method');
+    late final http.Response res;
+    try {
+      res = await _send(method, uri, headers: headers, body: encoded)
+          .timeout(timeout);
+    } on TimeoutException {
+      throw ApiException(408, 'timeout', 'Request timed out');
     }
 
     if (res.statusCode == 401 && auth && retryOn401) {
@@ -102,5 +100,25 @@ class ApiClient {
     }
 
     return json;
+  }
+
+  Future<http.Response> _send(
+    String method,
+    Uri uri, {
+    required Map<String, String> headers,
+    String? body,
+  }) {
+    switch (method.toUpperCase()) {
+      case 'GET':
+        return _http.get(uri, headers: headers);
+      case 'POST':
+        return _http.post(uri, headers: headers, body: body);
+      case 'PATCH':
+        return _http.patch(uri, headers: headers, body: body);
+      case 'DELETE':
+        return _http.delete(uri, headers: headers, body: body);
+      default:
+        throw ApiException(400, 'bad_method', 'Unsupported method $method');
+    }
   }
 }

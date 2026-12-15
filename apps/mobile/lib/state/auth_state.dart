@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/user.dart';
@@ -5,15 +7,24 @@ import '../services/api_client.dart';
 import '../services/token_store.dart';
 
 class AuthState extends ChangeNotifier {
-  AuthState(this._tokens) {
-    _client = ApiClient(
-      getAccessToken: _tokens.getAccessToken,
-      refreshTokens: refreshSession,
-    );
+  AuthState(
+    this._tokens, {
+    ApiClient? client,
+    this.bootstrapTimeout = defaultBootstrapTimeout,
+  }) {
+    _client = client ??
+        ApiClient(
+          getAccessToken: _tokens.getAccessToken,
+          refreshTokens: refreshSession,
+        );
   }
+
+  /// Hard ceiling for session restore so `/me` / refresh cannot block first paint forever.
+  static const Duration defaultBootstrapTimeout = Duration(seconds: 15);
 
   final TokenStore _tokens;
   late final ApiClient _client;
+  final Duration bootstrapTimeout;
 
   AppUser? user;
   bool loading = true;
@@ -26,28 +37,40 @@ class AuthState extends ChangeNotifier {
     loading = true;
     notifyListeners();
     try {
-      final access = await _tokens.getAccessToken();
-      final refresh = await _tokens.getRefreshToken();
-      if (access == null && refresh == null) {
-        user = null;
-        return;
-      }
-      try {
-        final json = await _client.request('GET', '/me');
-        user = AppUser.fromJson(json['user'] as Map<String, dynamic>);
-      } catch (_) {
-        final ok = await refreshSession();
-        if (ok) {
-          final json = await _client.request('GET', '/me');
-          user = AppUser.fromJson(json['user'] as Map<String, dynamic>);
-        } else {
-          user = null;
-          await _tokens.clear();
-        }
-      }
+      await _restoreSession().timeout(bootstrapTimeout);
+    } on TimeoutException {
+      debugPrint('Auth bootstrap timed out; falling through to login');
+      user = null;
+      await _tokens.clear();
+    } catch (e) {
+      debugPrint('Auth bootstrap failed: $e');
+      user = null;
+      await _tokens.clear();
     } finally {
       loading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> _restoreSession() async {
+    final access = await _tokens.getAccessToken();
+    final refresh = await _tokens.getRefreshToken();
+    if (access == null && refresh == null) {
+      user = null;
+      return;
+    }
+    try {
+      final json = await _client.request('GET', '/me');
+      user = AppUser.fromJson(json['user'] as Map<String, dynamic>);
+    } catch (_) {
+      final ok = await refreshSession();
+      if (ok) {
+        final json = await _client.request('GET', '/me');
+        user = AppUser.fromJson(json['user'] as Map<String, dynamic>);
+      } else {
+        user = null;
+        await _tokens.clear();
+      }
     }
   }
 

@@ -8,6 +8,7 @@ import '../../services/api_client.dart';
 import '../../state/contacts_state.dart';
 import '../../theme/warm_copy.dart';
 import '../../theme/warmth.dart';
+import '../../widgets/ember_loader.dart';
 import '../../widgets/glow_avatar.dart';
 
 class ContactDetailScreen extends StatefulWidget {
@@ -173,7 +174,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
         ],
       ),
       body: _loading && c == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: EmberLoader(size: 56))
           : _error != null && c == null
               ? Center(child: Text(_error!))
               : RefreshIndicator(
