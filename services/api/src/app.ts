@@ -9,6 +9,7 @@ import authRoutes from "./routes/auth";
 import meRoutes from "./routes/me";
 import contactsRoutes from "./routes/contacts";
 import homeRoutes from "./routes/home";
+import appRoutes from "./routes/app";
 import testReminderRoutes from "./temporary/testReminder";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { runDueNotificationsJob } from "./jobs/dueNotifications";
@@ -40,9 +41,12 @@ export function createApp() {
       ok: true,
       service: "friendcrm-api",
       push: { mode: getPushMode() },
+      minIosBuildNumber: env.MIN_IOS_BUILD_NUMBER,
+      minAndroidBuildNumber: env.MIN_ANDROID_BUILD_NUMBER,
     });
   });
 
+  app.use("/v1/app", appRoutes);
   app.use("/v1/auth", authRoutes);
   app.use("/v1/me", meRoutes);
   // TEMPORARY: POST /v1/me/test-reminder. Remove with src/temporary/testReminder.ts.

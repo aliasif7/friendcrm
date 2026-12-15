@@ -66,6 +66,12 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Lets url_launcher open TestFlight for force-update. -->
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>itms-beta</string>
+		<string>itms-apps</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

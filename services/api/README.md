@@ -10,6 +10,7 @@ Node.js + TypeScript REST API and due-notification worker.
 | `src/routes/me.ts` | Profile, hard account delete, device push token upsert |
 | `src/routes/contacts.ts` | CRUD, archive/restore, reach-outs, snooze |
 | `src/routes/home.ts` | Overdue / Due / Upcoming buckets |
+| `src/routes/app.ts` | Public `GET /v1/app/version` (min build / update URL) |
 | `src/lib/cadence.ts` | `nextDueAt`, warmth, home buckets, cadence presets |
 | `src/jobs/dueNotifications.ts` | Idempotent due pushes (`NotificationLog`) |
 | `src/jobs/dailyReminders.ts` | Optional once-a-day reminder via the same FCM send path |
@@ -42,7 +43,9 @@ npx prisma migrate dev
 npm run dev
 ```
 
-API listens on `http://localhost:3000`. Health: `GET /healthz` (includes `push.mode`: `firebase` | `stubbed`).
+API listens on `http://localhost:3000`. Health: `GET /healthz` (includes `push.mode`: `firebase` | `stubbed`, plus `minIosBuildNumber` / `minAndroidBuildNumber`).
+
+Force-update older mobile builds: set `MIN_IOS_BUILD_NUMBER` (and optionally `MIN_ANDROID_BUILD_NUMBER`) to the oldest allowed `pubspec` build (`+N`). Clients call `GET /v1/app/version` (no auth). See [`docs/testflight.md`](../../docs/testflight.md).
 
 Run the worker alone (if not embedding via `EMBED_WORKER=true`):
 
@@ -69,6 +72,7 @@ curl -X POST http://localhost:3000/v1/admin/run-due-notifications \
 | `npm run test:cadence` | Cadence / warmth / home-bucket unit checks |
 | `npm run test:daily-reminder` | Daily reminder time-window checks |
 | `npm run test:push-credentials` | Firebase credential resolution checks |
+| `npm run test:app-version` | Force-update version payload checks |
 
 Auth: email/password with JWT access + opaque refresh tokens. Password reset emails stub to logs unless SMTP/Resend is configured. FCM setup: repo `docs/firebase-setup.md`.
 

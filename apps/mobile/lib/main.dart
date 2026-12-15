@@ -16,6 +16,7 @@ import 'screens/contacts/import_contacts_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'screens/settings/settings_screen.dart';
 import 'screens/shell.dart';
+import 'services/force_update.dart';
 import 'services/push_service.dart';
 import 'services/token_store.dart';
 import 'state/auth_state.dart';
@@ -23,6 +24,7 @@ import 'state/contacts_state.dart';
 import 'theme/ember_theme.dart';
 import 'theme/theme_controller.dart';
 import 'widgets/ember_loader.dart';
+import 'widgets/force_update_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,6 +50,7 @@ class _EmberBootstrapState extends State<EmberBootstrap> {
   AuthState? _auth;
   ThemeController? _theme;
   PushService? _push;
+  ForceUpdateRequirement? _forceUpdate;
 
   @override
   void initState() {
@@ -64,6 +67,14 @@ class _EmberBootstrapState extends State<EmberBootstrap> {
       registerDevice: auth.registerDevice,
       unregisterDevice: auth.unregisterDevice,
     );
+
+    // Block outdated TestFlight / Play installs before auth or push work.
+    final forceUpdate = await ForceUpdateChecker().check();
+    if (!mounted) return;
+    if (forceUpdate.required) {
+      setState(() => _forceUpdate = forceUpdate);
+      return;
+    }
 
     try {
       await theme.load().timeout(_themeTimeout);
@@ -99,6 +110,18 @@ class _EmberBootstrapState extends State<EmberBootstrap> {
 
   @override
   Widget build(BuildContext context) {
+    final forceUpdate = _forceUpdate;
+    if (forceUpdate != null && forceUpdate.required) {
+      return MaterialApp(
+        title: 'Ember',
+        debugShowCheckedModeBanner: false,
+        theme: EmberTheme.light(),
+        darkTheme: EmberTheme.dark(),
+        themeMode: ThemeMode.dark,
+        home: ForceUpdateScreen(requirement: forceUpdate),
+      );
+    }
+
     final auth = _auth;
     final theme = _theme;
     final push = _push;
