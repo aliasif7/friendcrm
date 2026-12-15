@@ -15,9 +15,13 @@ type ServiceAccountFields = {
   privateKey: string;
 };
 
-// firebase-admin default export typing is awkward under NodeNext/CJS; keep loose.
+// firebase-admin v14 CJS `require("firebase-admin")` re-exports the /app surface
+// (cert, initializeApp, getApps) — not the classic admin.credential / admin.messaging()
+// namespaced API. Keep handles loose for NodeNext/CJS.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-let admin: any = null;
+let firebaseAppApi: any = null;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let firebaseMessagingApi: any = null;
 let firebaseReady = false;
 let initAttempted = false;
 
@@ -87,8 +91,10 @@ export function firebaseCredentialsConfigured(): boolean {
 }
 
 export function getPushMode(): "firebase" | "stubbed" {
-  if (initAttempted) return firebaseReady ? "firebase" : "stubbed";
-  return firebaseCredentialsConfigured() ? "firebase" : "stubbed";
+  // Attempt init when credentials exist so /healthz reflects real FCM readiness
+  // (not merely "JSON env var is non-empty").
+  if (!firebaseCredentialsConfigured()) return "stubbed";
+  return ensureFirebase() ? "firebase" : "stubbed";
 }
 
 function parseServiceAccountJson(raw: string): ServiceAccountFields {
@@ -128,8 +134,11 @@ function ensureFirebase(): boolean {
   }
 
   try {
+    // Prefer explicit modular entrypoints; fall back to package root (same shape on v14).
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    admin = require("firebase-admin");
+    firebaseAppApi = require("firebase-admin/app");
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    firebaseMessagingApi = require("firebase-admin/messaging");
 
     let fields: ServiceAccountFields;
     if (source.kind === "json") {
@@ -141,14 +150,26 @@ function ensureFirebase(): boolean {
       fields = source.fields;
     }
 
-    const credential = admin.credential.cert({
+    const certFn =
+      firebaseAppApi.cert ??
+      firebaseAppApi.credential?.cert ??
+      null;
+    if (typeof certFn !== "function") {
+      throw new Error("firebase-admin cert() unavailable on loaded app module");
+    }
+
+    const credential = certFn({
       projectId: fields.projectId || undefined,
       clientEmail: fields.clientEmail,
       privateKey: fields.privateKey,
     });
 
-    if (!admin.apps.length) {
-      admin.initializeApp({
+    const existingApps =
+      typeof firebaseAppApi.getApps === "function"
+        ? firebaseAppApi.getApps()
+        : firebaseAppApi.apps ?? [];
+    if (!existingApps.length) {
+      firebaseAppApi.initializeApp({
         credential,
         ...(fields.projectId ? { projectId: fields.projectId } : {}),
       });
@@ -180,7 +201,14 @@ export async function sendPushToTokens(
   }
 
   try {
-    const result = await admin.messaging().sendEachForMulticast({
+    const messaging =
+      typeof firebaseMessagingApi.getMessaging === "function"
+        ? firebaseMessagingApi.getMessaging()
+        : firebaseAppApi.messaging?.();
+    if (!messaging || typeof messaging.sendEachForMulticast !== "function") {
+      throw new Error("firebase-admin messaging API unavailable");
+    }
+    const result = await messaging.sendEachForMulticast({
       tokens,
       notification: { title: payload.title, body: payload.body },
       data: payload.data,
