@@ -1,4 +1,4 @@
-import { Contact, ReachOutEvent, User } from "@prisma/client";
+import { Contact, ContactGroup, ReachOutEvent, User } from "@prisma/client";
 import { computeWarmth, homeBucket, WarmthStatus, HomeBucket } from "../lib/cadence";
 
 /** Public API DTOs. Field names are camelCase JSON matching the Flutter models. */
@@ -85,5 +85,105 @@ export function serializeReachOut(event: ReachOutEvent) {
     note: event.note,
     snoozeDays: event.snoozeDays ?? null,
     createdAt: event.createdAt.toISOString(),
+  };
+}
+
+export type ContactGroupMemberDto = {
+  contactId: string;
+  name: string;
+  photoData: string | null;
+  warmth: WarmthStatus;
+  homeBucket: HomeBucket | null;
+};
+
+export type ContactGroupDto = {
+  id: string;
+  name: string;
+  notes: string | null;
+  cadenceDays: number | null;
+  lastMessagedAt: string | null;
+  nextDueAt: string | null;
+  mutedUntil: string | null;
+  warmth: WarmthStatus;
+  homeBucket: HomeBucket | null;
+  memberCount: number;
+  members: ContactGroupMemberDto[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+type GroupWithMembers = ContactGroup & {
+  members?: Array<{
+    contactId: string;
+    contact?: Contact;
+  }>;
+  _count?: { members: number };
+};
+
+/**
+ * Serialize a contact group. Reuses contact cadence/warmth rules with
+ * lastMessagedAt standing in for lastContactedAt.
+ */
+export function serializeGroup(
+  group: GroupWithMembers,
+  now = new Date(),
+): ContactGroupDto {
+  const warmth = computeWarmth({
+    cadenceDays: group.cadenceDays,
+    lastContactedAt: group.lastMessagedAt,
+    nextDueAt: group.nextDueAt,
+    archivedAt: null,
+    now,
+  });
+  const bucket = homeBucket({
+    cadenceDays: group.cadenceDays,
+    lastContactedAt: group.lastMessagedAt,
+    nextDueAt: group.nextDueAt,
+    archivedAt: null,
+    now,
+  });
+
+  const members: ContactGroupMemberDto[] = (group.members ?? [])
+    .map((m) => {
+      const c = m.contact;
+      if (!c) return null;
+      return {
+        contactId: c.id,
+        name: c.name,
+        photoData: c.photoData ?? null,
+        warmth: computeWarmth({
+          cadenceDays: c.cadenceDays,
+          lastContactedAt: c.lastContactedAt,
+          nextDueAt: c.nextDueAt,
+          archivedAt: c.archivedAt,
+          now,
+        }),
+        homeBucket: homeBucket({
+          cadenceDays: c.cadenceDays,
+          lastContactedAt: c.lastContactedAt,
+          nextDueAt: c.nextDueAt,
+          archivedAt: c.archivedAt,
+          now,
+        }),
+      };
+    })
+    .filter((m): m is ContactGroupMemberDto => m != null);
+
+  const memberCount = group._count?.members ?? members.length;
+
+  return {
+    id: group.id,
+    name: group.name,
+    notes: group.notes,
+    cadenceDays: group.cadenceDays,
+    lastMessagedAt: group.lastMessagedAt?.toISOString() ?? null,
+    nextDueAt: group.nextDueAt?.toISOString() ?? null,
+    mutedUntil: group.mutedUntil?.toISOString() ?? null,
+    warmth,
+    homeBucket: bucket,
+    memberCount,
+    members,
+    createdAt: group.createdAt.toISOString(),
+    updatedAt: group.updatedAt.toISOString(),
   };
 }

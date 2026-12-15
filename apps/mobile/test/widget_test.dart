@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:friend_crm/models/cadence.dart';
 import 'package:friend_crm/models/contact.dart';
+import 'package:friend_crm/models/contact_group.dart';
 import 'package:friend_crm/models/user.dart';
 import 'package:friend_crm/theme/warm_copy.dart';
 import 'package:friend_crm/theme/warmth.dart';
@@ -120,6 +121,20 @@ void main() {
           nextDueAt: '2026-12-30T00:00:00.000Z',
         ),
       ],
+      'dueGroups': [
+        {
+          'id': '00000000-0000-0000-0000-0000000000aa',
+          'name': 'College',
+          'cadenceDays': 30,
+          'warmth': 'due',
+          'homeBucket': 'due',
+          'memberCount': 2,
+          'members': [],
+          'createdAt': '2026-12-07T00:00:00.000Z',
+          'updatedAt': '2026-12-07T00:00:00.000Z',
+        },
+      ],
+      'upcomingGroups': [],
       'activeCount': 4,
       'okCount': 1,
     });
@@ -127,7 +142,41 @@ void main() {
     expect(home.bucketsEmpty, isFalse);
     expect(home.warm, hasLength(1));
     expect(home.reachOut.map((c) => c.name).toList(), ['Over', 'Due']);
+    expect(home.dueGroups, hasLength(1));
+    expect(home.dueGroups.first.name, 'College');
     expect(home.hasAnyContacts, isTrue);
+  });
+
+  test('ContactGroup.fromJson parses members and due state', () {
+    final group = ContactGroup.fromJson({
+      'id': '00000000-0000-0000-0000-0000000000bb',
+      'name': 'Mentors',
+      'notes': 'Quarterly check-in',
+      'cadenceDays': 90,
+      'lastMessagedAt': null,
+      'nextDueAt': '2026-12-15T00:00:00.000Z',
+      'mutedUntil': null,
+      'warmth': 'never',
+      'homeBucket': 'overdue',
+      'memberCount': 1,
+      'members': [
+        {
+          'contactId': '00000000-0000-0000-0000-000000000001',
+          'name': 'Sam',
+          'photoData': null,
+          'warmth': 'warm',
+          'homeBucket': 'ok',
+        },
+      ],
+      'createdAt': '2026-12-07T00:00:00.000Z',
+      'updatedAt': '2026-12-07T00:00:00.000Z',
+    });
+
+    expect(group.name, 'Mentors');
+    expect(group.isDue, isTrue);
+    expect(group.members, hasLength(1));
+    expect(group.members.first.name, 'Sam');
+    expect(homeSectionTitle('groups'), 'Groups to message');
   });
 
   test('AppUser daily reminder defaults off', () {

@@ -3,8 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/contacts_state.dart';
+import '../../state/groups_state.dart';
 import '../../widgets/contact_tile.dart';
 import '../../widgets/ember_loader.dart';
+import '../../widgets/group_tile.dart';
 
 class ContactsScreen extends StatefulWidget {
   const ContactsScreen({super.key});
@@ -21,6 +23,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ContactsState>().refreshContacts();
+      context.read<GroupsState>().refresh();
     });
   }
 
@@ -31,7 +34,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
   }
 
   Future<void> _reload() {
-    return context.read<ContactsState>().refreshContacts(q: _search.text.trim());
+    return Future.wait([
+      context.read<ContactsState>().refreshContacts(q: _search.text.trim()),
+      context.read<GroupsState>().refresh(),
+    ]);
   }
 
   Future<void> _showAddSheet() async {
@@ -71,6 +77,15 @@ class _ContactsScreenState extends State<ContactsScreen> {
                     context.push('/contacts/import');
                   },
                 ),
+                ListTile(
+                  leading: const Icon(Icons.groups_outlined),
+                  title: const Text('New group'),
+                  subtitle: const Text('A circle to message on a cadence'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    context.push('/groups/new');
+                  },
+                ),
               ],
             ),
           ),
@@ -82,7 +97,11 @@ class _ContactsScreenState extends State<ContactsScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<ContactsState>();
+    final groupsState = context.watch<GroupsState>();
     final contacts = state.active;
+    final groups = groupsState.groups;
+    final searching = _search.text.trim().isNotEmpty;
+    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -130,11 +149,11 @@ class _ContactsScreenState extends State<ContactsScreen> {
           Expanded(
             child: RefreshIndicator(
               onRefresh: _reload,
-              child: contacts.isEmpty
+              child: contacts.isEmpty && groups.isEmpty
                   ? ListView(
                       children: [
                         const SizedBox(height: 64),
-                        if (state.loadingContacts)
+                        if (state.loadingContacts || groupsState.loading)
                           const Center(
                             child: EmberLoader(
                               size: 56,
@@ -145,7 +164,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                           Center(
                             child: Text(
                               'No one here yet',
-                              style: Theme.of(context).textTheme.bodyLarge,
+                              style: theme.textTheme.bodyLarge,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -161,20 +180,65 @@ class _ContactsScreenState extends State<ContactsScreen> {
                               child: const Text('From your phone'),
                             ),
                           ),
+                          Center(
+                            child: TextButton(
+                              onPressed: () => context.push('/groups/new'),
+                              child: const Text('New group'),
+                            ),
+                          ),
                         ],
                       ],
                     )
-                  : ListView.builder(
+                  : ListView(
                       padding: const EdgeInsets.only(bottom: 88),
-                      itemCount: contacts.length,
-                      itemBuilder: (context, i) {
-                        final c = contacts[i];
-                        return ContactTile(
-                          contact: c,
-                          pulse: state.recentlyLogged(c.id),
-                          onTap: () => context.push('/contacts/${c.id}'),
-                        );
-                      },
+                      children: [
+                        if (!searching && groups.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 12, 16, 4),
+                            child: Text(
+                              'Groups',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          ...groups.map(
+                            (g) => GroupTile(
+                              group: g,
+                              onTap: () => context.push('/groups/${g.id}'),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 18, 16, 4),
+                            child: Text(
+                              'People',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (contacts.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
+                            child: Text(
+                              searching
+                                  ? 'No matching people'
+                                  : 'No people yet — add someone or create a group.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          )
+                        else
+                          ...contacts.map(
+                            (c) => ContactTile(
+                              contact: c,
+                              pulse: state.recentlyLogged(c.id),
+                              onTap: () => context.push('/contacts/${c.id}'),
+                            ),
+                          ),
+                      ],
                     ),
             ),
           ),

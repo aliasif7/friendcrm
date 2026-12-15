@@ -86,6 +86,8 @@ String homeSectionTitle(String bucket) {
     case 'overdue':
     case 'due':
       return 'Who to message';
+    case 'groups':
+      return 'Groups to message';
     case 'upcoming':
       return 'Coming up';
     case 'warm':

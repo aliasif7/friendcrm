@@ -135,6 +135,8 @@ class ContactsState extends ChangeNotifier {
       due: due,
       upcoming: upcoming,
       warm: warm,
+      dueGroups: home.dueGroups,
+      upcomingGroups: home.upcomingGroups,
       activeCount: home.activeCount,
       okCount: home.okCount,
     );
