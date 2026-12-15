@@ -3,12 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/contact.dart';
+import '../../models/contact_group.dart';
 import '../../state/contacts_state.dart';
 import '../../theme/ember_theme.dart';
 import '../../theme/warm_copy.dart';
 import '../../widgets/contact_tile.dart';
 import '../../widgets/ember_loader.dart';
 import '../../widgets/ember_mark.dart';
+import '../../widgets/group_tile.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -61,6 +63,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     context.push('/contacts/import');
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.groups_outlined),
+                  title: const Text('New group'),
+                  subtitle: const Text('A circle to message on a cadence'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    context.push('/groups/new');
                   },
                 ),
               ],
@@ -183,12 +194,22 @@ class _HomeScreenState extends State<HomeScreen> {
                                 pulseId: state,
                               ),
                             ],
+                            if (home.dueGroups.isNotEmpty)
+                              _GroupSection(
+                                title: homeSectionTitle('groups'),
+                                groups: home.dueGroups,
+                              ),
                             if (home.upcoming.isNotEmpty)
                               _Section(
                                 title: homeSectionTitle('upcoming'),
                                 contacts: home.upcoming,
                                 pulseId: state,
                                 trailingFor: (c) => timeUntilReachOut(c),
+                              ),
+                            if (home.upcomingGroups.isNotEmpty)
+                              _GroupSection(
+                                title: 'Groups coming up',
+                                groups: home.upcomingGroups,
                               ),
                             if (home.warm.isNotEmpty)
                               _Section(
@@ -238,6 +259,40 @@ class _Section extends StatelessWidget {
             pulse: pulseId.recentlyLogged(c.id),
             trailingLabel: trailingFor?.call(c),
             onTap: () => context.push('/contacts/${c.id}'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _GroupSection extends StatelessWidget {
+  const _GroupSection({
+    required this.title,
+    required this.groups,
+  });
+
+  final String title;
+  final List<ContactGroup> groups;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 16, 4),
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+          ),
+        ),
+        ...groups.map(
+          (g) => GroupTile(
+            group: g,
+            onTap: () => context.push('/groups/${g.id}'),
           ),
         ),
       ],

@@ -13,6 +13,8 @@ import 'screens/contacts/contact_detail_screen.dart';
 import 'screens/contacts/contact_form_screen.dart';
 import 'screens/contacts/contacts_screen.dart';
 import 'screens/contacts/import_contacts_screen.dart';
+import 'screens/groups/group_detail_screen.dart';
+import 'screens/groups/group_form_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'screens/settings/settings_screen.dart';
 import 'screens/shell.dart';
@@ -20,6 +22,7 @@ import 'services/push_service.dart';
 import 'services/token_store.dart';
 import 'state/auth_state.dart';
 import 'state/contacts_state.dart';
+import 'state/groups_state.dart';
 import 'theme/ember_theme.dart';
 import 'theme/theme_controller.dart';
 import 'widgets/ember_loader.dart';
@@ -118,6 +121,7 @@ class _EmberBootstrapState extends State<EmberBootstrap> {
       providers: [
         ChangeNotifierProvider.value(value: auth),
         ChangeNotifierProvider(create: (_) => ContactsState(auth.client)),
+        ChangeNotifierProvider(create: (_) => GroupsState(auth.client)),
         ChangeNotifierProvider.value(value: push),
         ChangeNotifierProvider.value(value: theme),
       ],
@@ -144,6 +148,9 @@ class _EmberAppState extends State<EmberApp> {
     super.initState();
     widget.push.onOpenContact = (contactId) {
       _router.go('/contacts/$contactId');
+    };
+    widget.push.onOpenGroup = (groupId) {
+      _router.go('/groups/$groupId');
     };
 
     _router = GoRouter(
@@ -225,6 +232,24 @@ class _EmberAppState extends State<EmberApp> {
           ],
         ),
         GoRoute(path: '/archive', builder: (_, _) => const ArchiveScreen()),
+        GoRoute(
+          path: '/groups/new',
+          builder: (_, _) => const GroupFormScreen(),
+        ),
+        GoRoute(
+          path: '/groups/:id',
+          builder: (context, state) => GroupDetailScreen(
+            groupId: state.pathParameters['id']!,
+          ),
+          routes: [
+            GoRoute(
+              path: 'edit',
+              builder: (context, state) => GroupFormScreen(
+                groupId: state.pathParameters['id'],
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }

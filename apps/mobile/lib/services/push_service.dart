@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 typedef DeviceRegistrar = Future<void> Function(String token, String platform);
 typedef DeviceUnregistrar = Future<void> Function(String token);
 typedef ContactDeepLinkHandler = void Function(String contactId);
+typedef GroupDeepLinkHandler = void Function(String groupId);
 
 /// Shown when iOS notification permission is granted but APNs never arrives.
 const String kApnsTokenMissingMessage =
@@ -61,6 +62,7 @@ class PushService extends ChangeNotifier {
   final DeviceRegistrar registerDevice;
   final DeviceUnregistrar unregisterDevice;
   ContactDeepLinkHandler? onOpenContact;
+  GroupDeepLinkHandler? onOpenGroup;
 
   bool _firebaseReady = false;
   bool permissionAsked = false;
@@ -97,6 +99,11 @@ class PushService extends ChangeNotifier {
   }
 
   void _handleMessage(RemoteMessage message) {
+    final groupId = message.data['groupId'];
+    if (groupId is String && groupId.isNotEmpty) {
+      onOpenGroup?.call(groupId);
+      return;
+    }
     final contactId = message.data['contactId'];
     if (contactId is String && contactId.isNotEmpty) {
       onOpenContact?.call(contactId);

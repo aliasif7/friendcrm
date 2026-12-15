@@ -1,3 +1,5 @@
+import 'contact_group.dart';
+
 /// Contact DTO from `/v1/contacts` and `/v1/home`.
 ///
 /// [warmth] is PRD relationship state; [homeBucket] is the Home section
@@ -101,6 +103,8 @@ class HomeBuckets {
     required this.due,
     required this.upcoming,
     this.warm = const [],
+    this.dueGroups = const [],
+    this.upcomingGroups = const [],
     this.activeCount = 0,
     this.okCount = 0,
   });
@@ -111,6 +115,12 @@ class HomeBuckets {
 
   /// Warm / on-cadence / no-cadence people — everyone not due or upcoming.
   final List<Contact> warm;
+
+  /// Groups that need a message now (due / overdue).
+  final List<ContactGroup> dueGroups;
+
+  /// Groups due within the next 7 days.
+  final List<ContactGroup> upcomingGroups;
 
   /// Non-archived contacts (any cadence). Drives first-contact empty state.
   final int activeCount;
@@ -140,7 +150,12 @@ class HomeBuckets {
   }
 
   bool get bucketsEmpty =>
-      overdue.isEmpty && due.isEmpty && upcoming.isEmpty && warm.isEmpty;
+      overdue.isEmpty &&
+      due.isEmpty &&
+      upcoming.isEmpty &&
+      warm.isEmpty &&
+      dueGroups.isEmpty &&
+      upcomingGroups.isEmpty;
 
   bool get hasAnyContacts => activeCount > 0;
 
@@ -148,6 +163,10 @@ class HomeBuckets {
     List<Contact> list(String key) =>
         ((json[key] as List?) ?? [])
             .map((e) => Contact.fromJson(e as Map<String, dynamic>))
+            .toList();
+    List<ContactGroup> groupList(String key) =>
+        ((json[key] as List?) ?? [])
+            .map((e) => ContactGroup.fromJson(e as Map<String, dynamic>))
             .toList();
     int asInt(dynamic v) {
       if (v is int) return v;
@@ -160,6 +179,8 @@ class HomeBuckets {
       due: list('due'),
       upcoming: list('upcoming'),
       warm: list('warm'),
+      dueGroups: groupList('dueGroups'),
+      upcomingGroups: groupList('upcomingGroups'),
       activeCount: asInt(json['activeCount']),
       okCount: asInt(json['okCount']),
     );
