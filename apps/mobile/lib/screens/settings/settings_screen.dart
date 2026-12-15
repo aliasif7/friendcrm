@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../../config/api_config.dart';
 import '../../services/push_service.dart';
 import '../../state/auth_state.dart';
+import '../../theme/theme_controller.dart';
+import '../../widgets/ember_mark.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -69,8 +71,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       SnackBar(
         content: Text(
           ok
-              ? 'Notifications enabled'
-              : 'Push not available yet (Firebase config missing or permission denied). Device registration is ready once FCM is configured.',
+              ? 'Gentle reminders are on'
+              : 'Reminders are not available yet (Firebase config missing or permission denied). Device registration is ready once FCM is configured.',
         ),
       ),
     );
@@ -81,15 +83,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete account?'),
+        title: const Text('Delete your Ember account?'),
         content: const Text(
-          'This immediately deletes your account, contacts, and history. This cannot be undone.',
+          'This immediately deletes your account, people, and history. This cannot be undone.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep account')),
+          TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: Text(
+              'Delete account',
+              style: TextStyle(color: Theme.of(ctx).colorScheme.onSurfaceVariant),
+            ),
           ),
         ],
       ),
@@ -104,28 +109,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthState>();
     final push = context.watch<PushService>();
+    final theme = context.watch<ThemeController>();
     final user = auth.user;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         children: [
-          Text(user?.email ?? '', style: Theme.of(context).textTheme.titleMedium),
+          const Center(child: EmberMark(size: 64)),
+          const SizedBox(height: 12),
+          Center(
+            child: Text('Ember', style: Theme.of(context).textTheme.titleLarge),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            user?.email ?? '',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: 8),
           Text(
             'API · ${ApiConfig.appEnv} · ${ApiConfig.apiBaseUrl}',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Light appearance'),
+            subtitle: const Text('Dark is the usual evening look. Light is optional.'),
+            value: theme.isLight,
+            onChanged: (v) => theme.setLight(v),
+          ),
+          const Divider(height: 32),
           DropdownButtonFormField<String>(
             // ignore: deprecated_member_use
             value: _commonZones.contains(_timezone.text) ? _timezone.text : 'UTC',
             decoration: const InputDecoration(
               labelText: 'Timezone',
-              border: OutlineInputBorder(),
             ),
             items: _commonZones
                 .map((z) => DropdownMenuItem(value: z, child: Text(z)))
@@ -144,7 +166,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const Divider(height: 32),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Push notifications'),
+            title: const Text('Gentle reminders'),
             subtitle: Text(
               push.permissionGranted
                   ? 'Permission granted${push.lastToken != null ? ' · token registered' : ''}'
@@ -170,7 +192,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onPressed: _deleteAccount,
             child: Text(
               'Delete account',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
         ],

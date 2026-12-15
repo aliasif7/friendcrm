@@ -1,4 +1,4 @@
-# Friend CRM API
+# Ember API
 
 Node.js + TypeScript REST API and due-notification worker.
 

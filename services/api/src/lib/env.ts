@@ -18,7 +18,7 @@ const envSchema = z.object({
   SMTP_PORT: z.coerce.number().default(587),
   SMTP_USER: z.string().optional().default(""),
   SMTP_PASS: z.string().optional().default(""),
-  SMTP_FROM: z.string().default("Friend CRM <noreply@friendcrm.local>"),
+  SMTP_FROM: z.string().default("Ember <noreply@friendcrm.local>"),
   RESEND_API_KEY: z.string().optional().default(""),
   EMAIL_FROM: z.string().optional().default(""),
   // Friend CRM native FCM credentials

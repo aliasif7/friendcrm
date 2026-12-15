@@ -16,11 +16,15 @@ import 'services/push_service.dart';
 import 'services/token_store.dart';
 import 'state/auth_state.dart';
 import 'state/contacts_state.dart';
+import 'theme/ember_theme.dart';
+import 'theme/theme_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final tokens = TokenStore();
   final auth = AuthState(tokens);
+  final theme = ThemeController();
+  await theme.load();
   final push = PushService(
     registerDevice: auth.registerDevice,
   );
@@ -33,23 +37,24 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: auth),
         ChangeNotifierProvider(create: (_) => ContactsState(auth.client)),
         ChangeNotifierProvider.value(value: push),
+        ChangeNotifierProvider.value(value: theme),
       ],
-      child: FriendCrmApp(auth: auth, push: push),
+      child: EmberApp(auth: auth, push: push),
     ),
   );
 }
 
-class FriendCrmApp extends StatefulWidget {
-  const FriendCrmApp({super.key, required this.auth, required this.push});
+class EmberApp extends StatefulWidget {
+  const EmberApp({super.key, required this.auth, required this.push});
 
   final AuthState auth;
   final PushService push;
 
   @override
-  State<FriendCrmApp> createState() => _FriendCrmAppState();
+  State<EmberApp> createState() => _EmberAppState();
 }
 
-class _FriendCrmAppState extends State<FriendCrmApp> {
+class _EmberAppState extends State<EmberApp> {
   late final GoRouter _router;
 
   @override
@@ -140,23 +145,14 @@ class _FriendCrmAppState extends State<FriendCrmApp> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF1F6B4F),
-      brightness: Brightness.light,
-    );
-
+    final theme = context.watch<ThemeController>();
     return MaterialApp.router(
-      title: 'Friend CRM',
-      theme: ThemeData(
-        colorScheme: scheme,
-        useMaterial3: true,
-        appBarTheme: AppBarTheme(
-          backgroundColor: scheme.surface,
-          foregroundColor: scheme.onSurface,
-          elevation: 0,
-          centerTitle: false,
-        ),
-      ),
+      title: 'Ember',
+      theme: EmberTheme.light(),
+      darkTheme: EmberTheme.dark(),
+      themeMode: theme.mode,
+      themeAnimationDuration: EmberTheme.motion,
+      themeAnimationCurve: EmberTheme.motionCurve,
       routerConfig: _router,
     );
   }

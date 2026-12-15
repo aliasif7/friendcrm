@@ -142,7 +142,7 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
   Widget build(BuildContext context) {
     final isEdit = widget.contactId != null;
     return Scaffold(
-      appBar: AppBar(title: Text(isEdit ? 'Edit contact' : 'New contact')),
+      appBar: AppBar(title: Text(isEdit ? 'Edit details' : 'Add someone')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -152,7 +152,6 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                   controller: _name,
                   decoration: const InputDecoration(
                     labelText: 'Name *',
-                    border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -161,7 +160,6 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                   maxLines: 2,
                   decoration: const InputDecoration(
                     labelText: 'How you know them',
-                    border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -170,7 +168,6 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                   maxLines: 4,
                   decoration: const InputDecoration(
                     labelText: 'Notes',
-                    border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -179,7 +176,6 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                   keyboardType: TextInputType.emailAddress,
                   decoration: const InputDecoration(
                     labelText: 'Email',
-                    border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -188,7 +184,6 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(
                     labelText: 'Phone',
-                    border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -196,8 +191,7 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                   // ignore: deprecated_member_use
                   value: _channel,
                   decoration: const InputDecoration(
-                    labelText: 'Preferred channel',
-                    border: OutlineInputBorder(),
+                    labelText: 'Preferred way to reach them',
                   ),
                   items: const [
                     DropdownMenuItem(value: null, child: Text('None')),
@@ -213,8 +207,7 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                   // ignore: deprecated_member_use
                   value: _cadencePreset,
                   decoration: const InputDecoration(
-                    labelText: 'Cadence',
-                    border: OutlineInputBorder(),
+                    labelText: 'Reminder rhythm',
                   ),
                   items: const [
                     DropdownMenuItem(value: 'none', child: Text('No reminders')),
@@ -232,18 +225,17 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                     controller: _customDays,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      labelText: 'Days between reach-outs',
-                      border: OutlineInputBorder(),
+                      labelText: 'Days between hellos',
                     ),
                   ),
                 ],
                 const SizedBox(height: 12),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Last contacted'),
+                  title: const Text('Last talked'),
                   subtitle: Text(
                     _lastContactedAt == null
-                        ? 'Never (due immediately if cadence is set)'
+                        ? 'Not noted yet — they will show up as someone to say hello to'
                         : DateFormat.yMMMd().format(_lastContactedAt!.toLocal()),
                   ),
                   trailing: Row(
@@ -266,12 +258,15 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                   const Padding(
                     padding: EdgeInsets.only(top: 4),
                     child: Text(
-                      'Contacts with a cadence and no last-contacted date are due immediately until you log a reach-out.',
+                      'If a reminder is set and last talked is empty, they will appear as someone to say hello to.',
                     ),
                   ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
-                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  Text(
+                    _error!,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
                 ],
                 const SizedBox(height: 20),
                 FilledButton(

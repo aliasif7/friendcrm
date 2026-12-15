@@ -32,9 +32,14 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
             context.read<ContactsState>().refreshContacts(status: 'archived'),
         child: archived.isEmpty
             ? ListView(
-                children: const [
-                  SizedBox(height: 80),
-                  Center(child: Text('No archived contacts')),
+                children: [
+                  const SizedBox(height: 80),
+                  Center(
+                    child: Text(
+                      'Nobody is resting here',
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                  ),
                 ],
               )
             : ListView.builder(
@@ -43,7 +48,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                   final c = archived[i];
                   return ContactTile(
                     contact: c,
-                    trailingLabel: 'Archived',
+                    trailingLabel: 'Resting in the archive',
                     onTap: () => context.push('/contacts/${c.id}'),
                   );
                 },

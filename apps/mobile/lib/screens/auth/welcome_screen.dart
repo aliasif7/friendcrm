@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../services/api_client.dart';
 import '../../state/auth_state.dart';
+import '../../widgets/ember_mark.dart';
 
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
@@ -53,16 +54,17 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
           children: [
+            const Center(child: EmberMark(size: 88)),
+            const SizedBox(height: 20),
             Text(
-              'Friend CRM',
-              style: theme.textTheme.displaySmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: -1,
-              ),
+              'Ember',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.displaySmall,
             ),
             const SizedBox(height: 8),
             Text(
-              'Stay in touch with the people who matter.',
+              'A quiet place for the people you want to keep close.',
+              textAlign: TextAlign.center,
               style: theme.textTheme.bodyLarge?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -74,7 +76,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               autofillHints: const [AutofillHints.email],
               decoration: const InputDecoration(
                 labelText: 'Email',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
@@ -84,13 +85,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               autofillHints: const [AutofillHints.password],
               decoration: const InputDecoration(
                 labelText: 'Password',
-                border: OutlineInputBorder(),
               ),
               onSubmitted: (_) => _login(),
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+              Text(
+                _error!,
+                style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+              ),
             ],
             const SizedBox(height: 20),
             FilledButton(

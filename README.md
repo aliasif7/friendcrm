@@ -1,6 +1,6 @@
-# Friend CRM
+# Ember
 
-Personal mobile CRM: track people you want to keep, remember why they matter, get nudged on a cadence, log reach-outs, and archive the rest.
+Personal mobile CRM, formerly Friend CRM: track people you want to keep, remember why they matter, get nudged on a cadence, log reach-outs, and archive the rest. The display name is Ember. The iOS bundle id stays `com.friendcrm.friendCrm` and the Android package stays `com.friendcrm.friend_crm`.
 
 **Stack:** Flutter (`apps/mobile`) · Node.js/TypeScript API (`services/api`) · PostgreSQL · FCM push · email/password JWT
 
@@ -173,7 +173,7 @@ cp config/release.json.example config/release.json   # edit API_BASE_URL
 
 ### Screens
 
-Bottom tabs: **Home · Contacts · Settings**
+Bottom tabs: **Home · People · Settings**
 
 Also: Welcome/Sign in, Sign up, Forgot/Reset password, Contact form, Contact detail (log reach-out, snooze, archive), Archive list.
 
@@ -233,7 +233,7 @@ open Runner.xcworkspace   # not .xcodeproj — fixes Module 'firebase_core' not 
 | Sign in with Apple | Not built (PRD Should) |
 | Sign in with Google | Not built (PRD Could) |
 | Email verification gate | Not required for MVP |
-| App Store / Play branding | Working title **Friend CRM**; iOS bundle `com.friendcrm.friendCrm` |
+| App Store / Play branding | Display name **Ember**; iOS bundle `com.friendcrm.friendCrm`; Android package `com.friendcrm.friend_crm` |
 | Hosted staging/prod API | Scaffolded (`Dockerfile` + `railway.toml` + docs); Ali deploys with secrets in host UI |
 | TestFlight upload | In-repo build/docs/Fastlane/CI skeleton; upload needs Ali’s Apple team + ASC API key |
 

@@ -6,6 +6,9 @@ import 'package:provider/provider.dart';
 import '../../models/contact.dart';
 import '../../services/api_client.dart';
 import '../../state/contacts_state.dart';
+import '../../theme/warm_copy.dart';
+import '../../theme/warmth.dart';
+import '../../widgets/glow_avatar.dart';
 
 class ContactDetailScreen extends StatefulWidget {
   const ContactDetailScreen({super.key, required this.contactId});
@@ -21,6 +24,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
   List<ReachOutEvent> _history = [];
   bool _loading = true;
   String? _error;
+  bool _pulse = false;
 
   @override
   void initState() {
@@ -53,7 +57,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
       context: context,
       builder: (ctx) => const _ReachOutNoteDialog(),
     );
-    if (note == null) return;
+    if (note == null || !mounted) return;
     final contacts = context.read<ContactsState>();
     try {
       await contacts.logReachOut(
@@ -62,8 +66,12 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
       );
       await _reload();
       if (!mounted) return;
+      setState(() => _pulse = true);
+      Future<void>.delayed(const Duration(milliseconds: 700), () {
+        if (mounted) setState(() => _pulse = false);
+      });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Reach-out logged')),
+        const SnackBar(content: Text('Noted. Glad you reached out.')),
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -78,18 +86,20 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const SizedBox(height: 8),
             ListTile(
-              title: const Text('Snooze 1 day'),
+              title: const Text('Remind me tomorrow'),
               onTap: () => Navigator.pop(ctx, 1),
             ),
             ListTile(
-              title: const Text('Snooze 3 days'),
+              title: const Text('In three days'),
               onTap: () => Navigator.pop(ctx, 3),
             ),
             ListTile(
-              title: const Text('Snooze 1 week'),
+              title: const Text('Next week'),
               onTap: () => Navigator.pop(ctx, 7),
             ),
+            const SizedBox(height: 8),
           ],
         ),
       ),
@@ -114,13 +124,18 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete contact?'),
-        content: const Text('This permanently deletes the contact and reach-out history.'),
+        title: const Text('Remove this person?'),
+        content: const Text(
+          'This removes them and the notes you have kept. This cannot be undone.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
+          TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: Text(
+              'Remove',
+              style: TextStyle(color: Theme.of(ctx).colorScheme.onSurfaceVariant),
+            ),
           ),
         ],
       ),
@@ -134,9 +149,10 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final c = _contact;
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(c?.name ?? 'Contact'),
+        title: Text(c?.name ?? 'Someone'),
         actions: [
           if (c != null)
             IconButton(
@@ -163,26 +179,59 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
               : RefreshIndicator(
                   onRefresh: _reload,
                   child: ListView(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                     children: [
-                      if (c!.howYouKnowThem?.isNotEmpty == true) ...[
-                        Text('How you know them', style: Theme.of(context).textTheme.labelLarge),
+                      Center(
+                        child: GlowAvatar(
+                          name: c!.name,
+                          warmth: glowWarmthFor(
+                            warmth: c.warmth,
+                            homeBucket: c.homeBucket,
+                          ),
+                          size: 84,
+                          pulse: _pulse,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Center(
+                        child: Text(c.name, style: theme.textTheme.headlineSmall),
+                      ),
+                      const SizedBox(height: 4),
+                      Center(
+                        child: Text(
+                          lastTalkedNote(c),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Center(
+                        child: Text(
+                          suggestedNudge(c),
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      if (c.howYouKnowThem?.isNotEmpty == true) ...[
+                        Text('How you know them', style: theme.textTheme.labelLarge),
                         const SizedBox(height: 4),
-                        Text(c.howYouKnowThem!),
+                        Text(c.howYouKnowThem!, style: theme.textTheme.bodyLarge),
                         const SizedBox(height: 16),
                       ],
                       if (c.notes?.isNotEmpty == true) ...[
-                        Text('Notes', style: Theme.of(context).textTheme.labelLarge),
+                        Text('Notes', style: theme.textTheme.labelLarge),
                         const SizedBox(height: 4),
-                        Text(c.notes!),
+                        Text(c.notes!, style: theme.textTheme.bodyLarge),
                         const SizedBox(height: 16),
                       ],
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          _chip('Warmth: ${c.warmth}'),
-                          if (c.cadenceDays != null) _chip('Every ${c.cadenceDays}d'),
+                          _chip(warmthLabel(c)),
+                          if (c.cadenceDays != null) _chip('Every ${c.cadenceDays} days'),
                           if (c.preferredChannel != null) _chip(c.preferredChannel!),
                           if (c.lastContactedAt != null)
                             _chip(
@@ -199,31 +248,36 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                         FilledButton.icon(
                           onPressed: _logReachOut,
                           icon: const Icon(Icons.check_circle_outline),
-                          label: const Text('I reached out'),
+                          label: const Text('We talked'),
                         ),
                         const SizedBox(height: 8),
                         OutlinedButton(
                           onPressed: c.cadenceDays == null ? null : _snooze,
-                          child: const Text('Snooze reminder'),
+                          child: const Text('Remind me later'),
                         ),
                       ],
                       const SizedBox(height: 8),
                       OutlinedButton(
                         onPressed: _archiveToggle,
-                        child: Text(c.isArchived ? 'Restore' : 'Archive'),
+                        child: Text(c.isArchived ? 'Bring them back' : 'Move to archive'),
                       ),
                       TextButton(
                         onPressed: _delete,
                         child: Text(
-                          'Delete',
-                          style: TextStyle(color: Theme.of(context).colorScheme.error),
+                          'Remove this person',
+                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                         ),
                       ),
                       const SizedBox(height: 16),
-                      Text('Reach-out history', style: Theme.of(context).textTheme.titleMedium),
+                      Text('Times you reached out', style: theme.textTheme.titleMedium),
                       const SizedBox(height: 8),
                       if (_history.isEmpty)
-                        const Text('No reach-outs logged yet.')
+                        Text(
+                          'Nothing noted yet.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        )
                       else
                         ..._history.map(
                           (e) => ListTile(
@@ -262,21 +316,20 @@ class _ReachOutNoteDialogState extends State<_ReachOutNoteDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('I reached out'),
+      title: const Text('We talked'),
       content: TextField(
         controller: _noteCtrl,
         decoration: const InputDecoration(
-          labelText: 'What happened? (optional)',
-          border: OutlineInputBorder(),
+          labelText: 'A note, if you like',
         ),
         maxLines: 3,
         onSubmitted: (v) => Navigator.pop(context, v.trim()),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Not now')),
         FilledButton(
           onPressed: () => Navigator.pop(context, _noteCtrl.text.trim()),
-          child: const Text('Log'),
+          child: const Text('Save'),
         ),
       ],
     );

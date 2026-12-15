@@ -15,6 +15,15 @@ class ContactsState extends ChangeNotifier {
   bool loadingContacts = false;
   String? error;
 
+  /// Set briefly after a reach-out so the avatar can pulse.
+  String? lastLoggedContactId;
+  DateTime? lastLoggedAt;
+
+  bool recentlyLogged(String contactId) {
+    if (lastLoggedContactId != contactId || lastLoggedAt == null) return false;
+    return DateTime.now().difference(lastLoggedAt!) < const Duration(seconds: 2);
+  }
+
   Future<void> refreshHome() async {
     loadingHome = true;
     error = null;
@@ -148,6 +157,8 @@ class ContactsState extends ChangeNotifier {
       body: {if (note != null && note.isNotEmpty) 'note': note},
     );
     final contact = Contact.fromJson(json['contact'] as Map<String, dynamic>);
+    lastLoggedContactId = id;
+    lastLoggedAt = DateTime.now();
     upsertContact(contact);
     await Future.wait([refreshHome(), refreshContacts()]);
     return contact;
