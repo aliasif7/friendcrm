@@ -1,67 +1,66 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter_contacts/flutter_contacts.dart' as fc;
+import 'package:flutter_native_contact_picker/flutter_native_contact_picker.dart';
+import 'package:flutter_native_contact_picker/model/contact.dart' as native;
 
 import '../models/device_contact_candidate.dart';
 
-enum DeviceContactsPermission {
-  granted,
-  denied,
-  unsupported,
-}
-
-/// Reads the device phone book. Permission is requested only when the user
-/// starts import — never on app launch.
+/// Opens the OS phone-book picker (full address book UI).
+///
+/// Uses the system contact picker so every visit shows the full phone book —
+/// not a leftover list limited by prior "Selected Contacts" authorization.
+/// No READ_CONTACTS / full address-book permission is required for picking.
 class DeviceContactsService {
-  const DeviceContactsService();
+  DeviceContactsService({FlutterNativeContactPicker? picker})
+      : _picker = picker ?? FlutterNativeContactPicker();
+
+  final FlutterNativeContactPicker _picker;
 
   bool get isSupported =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.iOS ||
           defaultTargetPlatform == TargetPlatform.android);
 
-  Future<DeviceContactsPermission> requestPermission() async {
-    if (!isSupported) return DeviceContactsPermission.unsupported;
-    final granted = await fc.FlutterContacts.requestPermission(readonly: true);
-    return granted
-        ? DeviceContactsPermission.granted
-        : DeviceContactsPermission.denied;
-  }
-
-  Future<List<DeviceContactCandidate>> loadCandidates() async {
+  /// Opens the native picker and returns one or more people.
+  ///
+  /// iOS supports multi-select in one sheet. Android opens a single-contact
+  /// picker; call again for each additional person.
+  Future<List<DeviceContactCandidate>> pickFromPhoneBook() async {
     if (!isSupported) return const [];
 
-    final contacts = await fc.FlutterContacts.getContacts(
-      withProperties: true,
-      sorted: true,
-      deduplicateProperties: true,
-    );
-
-    final out = <DeviceContactCandidate>[];
-    for (final contact in contacts) {
-      final name = contact.displayName.trim();
-      if (name.isEmpty) continue;
-
-      String? phone;
-      if (contact.phones.isNotEmpty) {
-        final number = contact.phones.first.number.trim();
-        if (number.isNotEmpty) phone = number;
-      }
-
-      String? email;
-      if (contact.emails.isNotEmpty) {
-        final address = contact.emails.first.address.trim();
-        if (address.isNotEmpty) email = address;
-      }
-
-      out.add(
-        DeviceContactCandidate(
-          id: contact.id,
-          name: name,
-          phone: phone,
-          email: email,
-        ),
-      );
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      final contacts = await _picker.selectContacts();
+      if (contacts == null || contacts.isEmpty) return const [];
+      return contacts
+          .map(_toCandidate)
+          .whereType<DeviceContactCandidate>()
+          .toList();
     }
-    return out;
+
+    final contact = await _picker.selectContact();
+    final candidate = contact == null ? null : _toCandidate(contact);
+    return candidate == null ? const [] : [candidate];
+  }
+
+  DeviceContactCandidate? _toCandidate(native.Contact contact) {
+    final name = contact.fullName?.trim() ?? '';
+    if (name.isEmpty) return null;
+
+    String? phone;
+    final selected = contact.selectedPhoneNumber?.trim();
+    if (selected != null && selected.isNotEmpty) {
+      phone = selected;
+    } else if (contact.phoneNumbers != null && contact.phoneNumbers!.isNotEmpty) {
+      final first = contact.phoneNumbers!.first.trim();
+      if (first.isNotEmpty) phone = first;
+    }
+
+    // Stable-enough key for this import session (picker has no durable id).
+    final id = '$name|${phone ?? ''}';
+    return DeviceContactCandidate(
+      id: id,
+      name: name,
+      phone: phone,
+      email: null,
+    );
   }
 }

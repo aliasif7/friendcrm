@@ -9,137 +9,159 @@ import '../../state/contacts_state.dart';
 import '../../theme/ember_theme.dart';
 import '../../widgets/ember_loader.dart';
 
-/// Pick people from the phone book and bring them into Ember.
+/// Pick people from the phone book via the OS picker and bring them into Ember.
+///
+/// Every "add from phone" opens the full system phone book again — never a
+/// leftover in-app list filtered by prior limited Contacts authorization.
 class ImportContactsScreen extends StatefulWidget {
   const ImportContactsScreen({
     super.key,
-    this.deviceContacts = const DeviceContactsService(),
+    this.deviceContacts,
   });
 
-  final DeviceContactsService deviceContacts;
+  final DeviceContactsService? deviceContacts;
 
   @override
   State<ImportContactsScreen> createState() => _ImportContactsScreenState();
 }
 
 class _ImportContactsScreenState extends State<ImportContactsScreen> {
-  final _search = TextEditingController();
-  final _selected = <String>{};
+  late final DeviceContactsService _deviceContacts =
+      widget.deviceContacts ?? DeviceContactsService();
+
+  final _staged = <DeviceContactCandidate>[];
+  final _stagedIds = <String>{};
 
   bool _booting = true;
+  bool _picking = false;
   bool _importing = false;
-  DeviceContactsPermission? _permission;
-  List<ImportMatch> _matches = const [];
   String? _error;
+  ExistingContactIndex _index = ExistingContactIndex();
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _startImport());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prepareAndPick());
   }
 
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
+  Future<void> _refreshEmberIndex() async {
+    final contactsState = context.read<ContactsState>();
+    await Future.wait([
+      contactsState.refreshContacts(),
+      contactsState.refreshContacts(status: 'archived'),
+    ]);
+    if (!mounted) return;
+    _index = ExistingContactIndex.fromContacts([
+      ...contactsState.active,
+      ...contactsState.archived,
+    ]);
   }
 
-  Future<void> _startImport() async {
+  Future<void> _prepareAndPick() async {
     setState(() {
       _booting = true;
       _error = null;
     });
 
-    if (!widget.deviceContacts.isSupported) {
-      setState(() {
-        _permission = DeviceContactsPermission.unsupported;
-        _booting = false;
-      });
-      return;
-    }
-
-    final permission = await widget.deviceContacts.requestPermission();
-    if (!mounted) return;
-
-    if (permission != DeviceContactsPermission.granted) {
-      setState(() {
-        _permission = permission;
-        _booting = false;
-      });
+    if (!_deviceContacts.isSupported) {
+      setState(() => _booting = false);
       return;
     }
 
     try {
-      final contactsState = context.read<ContactsState>();
-      await Future.wait([
-        contactsState.refreshContacts(),
-        contactsState.refreshContacts(status: 'archived'),
-      ]);
-      final device = await widget.deviceContacts.loadCandidates();
+      await _refreshEmberIndex();
       if (!mounted) return;
-
-      final index = ExistingContactIndex.fromContacts([
-        ...contactsState.active,
-        ...contactsState.archived,
-      ]);
-      final matches = matchDeviceContacts(device: device, index: index);
-
-      setState(() {
-        _permission = DeviceContactsPermission.granted;
-        _matches = matches;
-        _selected.clear();
-        _booting = false;
-      });
-    } catch (e) {
+      setState(() => _booting = false);
+      await _pickMore(autoOpened: true);
+    } catch (_) {
       if (!mounted) return;
       setState(() {
-        _permission = DeviceContactsPermission.granted;
         _error = 'Something got in the way of reading your phone book.';
         _booting = false;
       });
     }
   }
 
-  List<ImportMatch> get _visible {
-    final q = _search.text.trim().toLowerCase();
-    if (q.isEmpty) return _matches;
-    return _matches
-        .where((m) => m.candidate.name.toLowerCase().contains(q))
-        .toList();
+  Future<void> _pickMore({bool autoOpened = false}) async {
+    if (_picking || _importing) return;
+    setState(() {
+      _picking = true;
+      _error = null;
+    });
+
+    try {
+      final picked = await _deviceContacts.pickFromPhoneBook();
+      if (!mounted) return;
+
+      if (picked.isEmpty) {
+        // User cancelled the system picker.
+        setState(() => _picking = false);
+        return;
+      }
+
+      var added = 0;
+      var already = 0;
+      var duplicates = 0;
+      for (final candidate in picked) {
+        if (_index.alreadyExists(candidate)) {
+          already++;
+          continue;
+        }
+        if (_stagedIds.contains(candidate.id)) {
+          duplicates++;
+          continue;
+        }
+        _staged.add(candidate);
+        _stagedIds.add(candidate.id);
+        added++;
+      }
+
+      setState(() => _picking = false);
+
+      if (!mounted) return;
+      final parts = <String>[];
+      if (added > 0) {
+        parts.add(
+          added == 1 ? 'Added 1 person to bring in' : 'Added $added people to bring in',
+        );
+      }
+      if (already > 0) {
+        parts.add(
+          already == 1
+              ? '1 was already in Ember'
+              : '$already were already in Ember',
+        );
+      }
+      if (duplicates > 0) {
+        parts.add(
+          duplicates == 1 ? '1 was already chosen' : '$duplicates were already chosen',
+        );
+      }
+      if (parts.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(parts.join(' · '))),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _picking = false;
+        _error = autoOpened
+            ? 'Could not open your phone book. Try again.'
+            : 'Could not open your phone book just now.';
+      });
+    }
   }
 
-  int get _selectableCount =>
-      _matches.where((m) => !m.alreadyInEmber).length;
-
-  void _toggle(ImportMatch match) {
-    if (match.alreadyInEmber || _importing) return;
+  void _removeStaged(DeviceContactCandidate candidate) {
     setState(() {
-      if (_selected.contains(match.candidate.id)) {
-        _selected.remove(match.candidate.id);
-      } else {
-        _selected.add(match.candidate.id);
-      }
+      _staged.removeWhere((c) => c.id == candidate.id);
+      _stagedIds.remove(candidate.id);
     });
   }
-
-  void _selectAllVisible() {
-    setState(() {
-      for (final m in _visible) {
-        if (!m.alreadyInEmber) _selected.add(m.candidate.id);
-      }
-    });
-  }
-
-  void _clearSelection() => setState(_selected.clear);
 
   Future<void> _importSelected() async {
-    if (_selected.isEmpty || _importing) return;
-
-    final toImport = _matches
-        .where((m) => _selected.contains(m.candidate.id) && !m.alreadyInEmber)
-        .map((m) => m.candidate)
-        .toList();
-    if (toImport.isEmpty) return;
+    if (_staged.isEmpty || _importing) return;
 
     setState(() {
       _importing = true;
@@ -147,16 +169,14 @@ class _ImportContactsScreenState extends State<ImportContactsScreen> {
     });
 
     try {
-      final index = ExistingContactIndex.fromContacts([
-        ...context.read<ContactsState>().active,
-        ...context.read<ContactsState>().archived,
-      ]);
+      await _refreshEmberIndex();
+      if (!mounted) return;
 
       final bodies = <Map<String, dynamic>>[];
-      for (final candidate in toImport) {
-        if (index.alreadyExists(candidate)) continue;
+      for (final candidate in _staged) {
+        if (_index.alreadyExists(candidate)) continue;
         bodies.add(emberBodyFromDeviceContact(candidate));
-        index.rememberImported(
+        _index.rememberImported(
           name: candidate.name,
           phone: candidate.phone,
           email: candidate.email,
@@ -185,8 +205,9 @@ class _ImportContactsScreenState extends State<ImportContactsScreen> {
 
       if (created.isEmpty) {
         setState(() {
-          _error =
-              'Could not bring those people in just now. Try again in a moment.';
+          _error = bodies.isEmpty
+              ? 'Those people are already in Ember.'
+              : 'Could not bring those people in just now. Try again in a moment.';
           _importing = false;
         });
         return;
@@ -205,7 +226,7 @@ class _ImportContactsScreenState extends State<ImportContactsScreen> {
       } else {
         context.go('/contacts');
       }
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _error = 'Could not finish bringing everyone in. Try again in a moment.';
@@ -221,24 +242,7 @@ class _ImportContactsScreenState extends State<ImportContactsScreen> {
     final accent = dark ? EmberColors.accent : EmberColors.accentLight;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('From your phone'),
-        actions: [
-          if (_permission == DeviceContactsPermission.granted &&
-              !_booting &&
-              _selectableCount > 0)
-            TextButton(
-              onPressed: _importing
-                  ? null
-                  : (_selected.length >= _selectableCount
-                      ? _clearSelection
-                      : _selectAllVisible),
-              child: Text(
-                _selected.length >= _selectableCount ? 'Clear' : 'Select all',
-              ),
-            ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('From your phone')),
       body: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -253,24 +257,39 @@ class _ImportContactsScreenState extends State<ImportContactsScreen> {
         ),
         child: _buildBody(theme),
       ),
-      bottomNavigationBar: _permission == DeviceContactsPermission.granted &&
-              !_booting &&
-              _selectableCount > 0
+      bottomNavigationBar: !_booting && _deviceContacts.isSupported
           ? SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: FilledButton(
-                  onPressed:
-                      _importing || _selected.isEmpty ? null : _importSelected,
-                  child: Text(
-                    _importing
-                        ? 'Bringing them in…'
-                        : _selected.isEmpty
-                            ? 'Choose people to bring in'
-                            : _selected.length == 1
-                                ? 'Bring 1 person in'
-                                : 'Bring ${_selected.length} people in',
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _picking || _importing ? null : () => _pickMore(),
+                      icon: const Icon(Icons.import_contacts_outlined),
+                      label: Text(
+                        _staged.isEmpty
+                            ? 'Choose from phone book'
+                            : 'Add another from phone book',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton(
+                      onPressed: _importing || _picking || _staged.isEmpty
+                          ? null
+                          : _importSelected,
+                      child: Text(
+                        _importing
+                            ? 'Bringing them in…'
+                            : _staged.isEmpty
+                                ? 'Choose people to bring in'
+                                : _staged.length == 1
+                                    ? 'Bring 1 person in'
+                                    : 'Bring ${_staged.length} people in',
+                      ),
+                    ),
+                  ],
                 ),
               ),
             )
@@ -279,68 +298,55 @@ class _ImportContactsScreenState extends State<ImportContactsScreen> {
   }
 
   Widget _buildBody(ThemeData theme) {
-    if (_booting) {
+    if (_booting || (_picking && _staged.isEmpty)) {
       return const Center(
         child: EmberLoader(
           size: 56,
-          label: 'Looking through your phone book…',
+          label: 'Opening your phone book…',
         ),
       );
     }
 
-    if (_permission == DeviceContactsPermission.unsupported) {
+    if (!_deviceContacts.isSupported) {
       return _MessagePane(
         title: 'Phone book lives on your phone',
         body:
-            'Import is ready on iPhone and Android. On those devices, Ember will ask for Contacts only when you start bringing people in.',
+            'Import is ready on iPhone and Android. On those devices, Ember opens your phone book so you can choose who to keep close.',
         actionLabel: 'Back to people',
         onAction: () => context.pop(),
       );
     }
 
-    if (_permission == DeviceContactsPermission.denied) {
+    if (_error != null && _staged.isEmpty) {
       return _MessagePane(
-        title: 'Ember needs a quiet look at your phone book',
-        body:
-            'Nothing was added. You can turn on Contacts for Ember in your phone Settings, then come back here when you are ready.',
+        title: 'Could not open your phone book',
+        body: _error!,
         actionLabel: 'Try again',
-        onAction: _startImport,
+        onAction: () => _pickMore(),
         secondaryLabel: 'Not now',
         onSecondary: () => context.pop(),
       );
     }
 
-    if (_error != null && _matches.isEmpty) {
+    if (_staged.isEmpty) {
       return _MessagePane(
-        title: 'Could not read your phone book',
-        body: _error!,
-        actionLabel: 'Try again',
-        onAction: _startImport,
-      );
-    }
-
-    if (_matches.isEmpty) {
-      return _MessagePane(
-        title: 'Your phone book looks quiet',
+        title: 'Choose who to keep close',
         body:
-            'Ember did not find named people to bring in. You can still add someone by hand.',
-        actionLabel: 'Add someone',
-        onAction: () => context.push('/contacts/new'),
+            'Ember opens your full phone book each time — not a leftover list. Pick people there, then bring them in.',
+        actionLabel: 'Choose from phone book',
+        onAction: () => _pickMore(),
+        secondaryLabel: 'Not now',
+        onSecondary: () => context.pop(),
       );
     }
-
-    final visible = _visible;
-    final alreadyCount = _matches.where((m) => m.alreadyInEmber).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Text(
-            alreadyCount > 0
-                ? 'Choose who to keep close. People already in Ember stay marked so you do not double up.'
-                : 'Choose who to keep close. Ember only adds the people you pick.',
+            'Ready to bring in. Tap below anytime to open your phone book again and add more.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -356,109 +362,35 @@ class _ImportContactsScreenState extends State<ImportContactsScreen> {
               ),
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: TextField(
-            controller: _search,
-            enabled: !_importing,
-            decoration: InputDecoration(
-              hintText: 'Search your phone book',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: _search.text.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.clear),
-                      onPressed: () {
-                        _search.clear();
-                        setState(() {});
-                      },
-                    ),
-            ),
-            onChanged: (_) => setState(() {}),
-          ),
-        ),
         Expanded(
-          child: visible.isEmpty
-              ? Center(
-                  child: Text(
-                    'No names match that search',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+          child: ListView.builder(
+            padding: const EdgeInsets.only(bottom: 24),
+            itemCount: _staged.length,
+            itemBuilder: (context, i) {
+              final c = _staged[i];
+              final subtitle = [
+                if (c.phone != null && c.phone!.isNotEmpty) c.phone!,
+                if (c.email != null && c.email!.isNotEmpty) c.email!,
+              ].join(' · ');
+              return ListTile(
+                title: Text(c.name, style: theme.textTheme.titleSmall),
+                subtitle: Text(
+                  subtitle.isEmpty ? 'No phone on file' : subtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  itemCount: visible.length,
-                  itemBuilder: (context, i) {
-                    final match = visible[i];
-                    return _DeviceContactTile(
-                      match: match,
-                      selected: _selected.contains(match.candidate.id),
-                      enabled: !_importing,
-                      onToggle: () => _toggle(match),
-                    );
-                  },
                 ),
+                trailing: IconButton(
+                  tooltip: 'Remove',
+                  onPressed: _importing ? null : () => _removeStaged(c),
+                  icon: const Icon(Icons.close),
+                ),
+              );
+            },
+          ),
         ),
       ],
     );
-  }
-}
-
-class _DeviceContactTile extends StatelessWidget {
-  const _DeviceContactTile({
-    required this.match,
-    required this.selected,
-    required this.enabled,
-    required this.onToggle,
-  });
-
-  final ImportMatch match;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = match.candidate;
-    final subtitle = _subtitle(c);
-    final already = match.alreadyInEmber;
-
-    return ListTile(
-      onTap: already || !enabled ? null : onToggle,
-      leading: Checkbox(
-        value: already ? true : selected,
-        onChanged: already || !enabled ? null : (_) => onToggle(),
-      ),
-      title: Text(
-        c.name,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: already
-              ? theme.colorScheme.onSurfaceVariant
-              : theme.colorScheme.onSurface,
-        ),
-      ),
-      subtitle: Text(
-        already
-            ? (subtitle == null
-                ? 'Already in Ember'
-                : '$subtitle · Already in Ember')
-            : (subtitle ?? 'No phone or email on file'),
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
-  }
-
-  String? _subtitle(DeviceContactCandidate c) {
-    final parts = <String>[];
-    if (c.phone != null && c.phone!.isNotEmpty) parts.add(c.phone!);
-    if (c.email != null && c.email!.isNotEmpty) parts.add(c.email!);
-    if (parts.isEmpty) return null;
-    return parts.join(' · ');
   }
 }
 
