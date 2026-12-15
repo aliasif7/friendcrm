@@ -141,13 +141,21 @@ class AuthState extends ChangeNotifier {
     );
   }
 
-  Future<void> updateMe({String? timezone, String? displayName}) async {
+  Future<void> updateMe({
+    String? timezone,
+    String? displayName,
+    bool? dailyReminderEnabled,
+    String? dailyReminderTime,
+  }) async {
     final json = await _client.request(
       'PATCH',
       '/me',
       body: {
         if (timezone != null) 'timezone': timezone,
         if (displayName != null) 'displayName': displayName,
+        if (dailyReminderEnabled != null)
+          'dailyReminderEnabled': dailyReminderEnabled,
+        if (dailyReminderTime != null) 'dailyReminderTime': dailyReminderTime,
       },
     );
     user = AppUser.fromJson(json['user'] as Map<String, dynamic>);

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:friend_crm/models/cadence.dart';
 import 'package:friend_crm/models/contact.dart';
+import 'package:friend_crm/models/user.dart';
 
 void main() {
   test('Contact.fromJson parses warmth and dates', () {
@@ -48,6 +49,26 @@ void main() {
       'upcoming': [],
     });
     expect(trulyEmpty.hasAnyContacts, isFalse);
+  });
+
+  test('AppUser daily reminder defaults off', () {
+    final fresh = AppUser.fromJson({
+      'id': '00000000-0000-0000-0000-000000000002',
+      'email': 'sam@example.com',
+      'timezone': 'UTC',
+    });
+    expect(fresh.dailyReminderEnabled, isFalse);
+    expect(fresh.dailyReminderTime, '09:00');
+
+    final enabled = AppUser.fromJson({
+      'id': '00000000-0000-0000-0000-000000000002',
+      'email': 'sam@example.com',
+      'timezone': 'America/New_York',
+      'dailyReminderEnabled': true,
+      'dailyReminderTime': '18:30',
+    });
+    expect(enabled.dailyReminderEnabled, isTrue);
+    expect(enabled.dailyReminderTime, '18:30');
   });
 
   test('cadence presets match API contract', () {
