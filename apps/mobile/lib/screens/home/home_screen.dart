@@ -3,12 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/contact.dart';
+import '../../services/api_client.dart';
 import '../../state/contacts_state.dart';
 import '../../theme/ember_theme.dart';
 import '../../theme/warm_copy.dart';
 import '../../widgets/contact_tile.dart';
 import '../../widgets/ember_loader.dart';
 import '../../widgets/ember_mark.dart';
+import '../../widgets/snooze_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -24,6 +26,38 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ContactsState>().refreshHome();
     });
+  }
+
+  Future<void> _quickReachedOut(Contact contact) async {
+    final contacts = context.read<ContactsState>();
+    try {
+      await contacts.logReachOut(contact.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Noted — you reached out to ${contact.name}.')),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _quickSnooze(Contact contact) async {
+    if (contact.cadenceDays == null) return;
+    final days = await showSnoozeSheet(context);
+    if (days == null || !mounted) return;
+    try {
+      await context.read<ContactsState>().snooze(contact.id, days);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Okay — I\'ll nudge you about ${contact.name} ${snoozeLabel(days)}.'),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   Future<void> _showAddSheet() async {
@@ -181,6 +215,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 title: homeSectionTitle('reach_out'),
                                 contacts: reachOut,
                                 pulseId: state,
+                                showQuickActions: true,
+                                onReachedOut: _quickReachedOut,
+                                onSnooze: _quickSnooze,
                               ),
                             ],
                             if (home.upcoming.isNotEmpty)
@@ -211,12 +248,18 @@ class _Section extends StatelessWidget {
     required this.contacts,
     required this.pulseId,
     this.trailingFor,
+    this.showQuickActions = false,
+    this.onReachedOut,
+    this.onSnooze,
   });
 
   final String title;
   final List<Contact> contacts;
   final ContactsState pulseId;
   final String Function(Contact)? trailingFor;
+  final bool showQuickActions;
+  final Future<void> Function(Contact)? onReachedOut;
+  final Future<void> Function(Contact)? onSnooze;
 
   @override
   Widget build(BuildContext context) {
@@ -238,6 +281,14 @@ class _Section extends StatelessWidget {
             pulse: pulseId.recentlyLogged(c.id),
             trailingLabel: trailingFor?.call(c),
             onTap: () => context.push('/contacts/${c.id}'),
+            onReachedOut: showQuickActions && onReachedOut != null
+                ? () => onReachedOut!(c)
+                : null,
+            onSnooze: showQuickActions &&
+                    onSnooze != null &&
+                    c.cadenceDays != null
+                ? () => onSnooze!(c)
+                : null,
           ),
         ),
       ],
