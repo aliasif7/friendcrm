@@ -28,6 +28,14 @@ open Runner.xcworkspace   # ← workspace, not .xcodeproj
 - Leave the example file as `GoogleService-Info.plist.example` only (gitignored real plist path).
 - Dart `PushService` catches missing Firebase and continues; push stays stubbed.
 
+## Push Notifications
+
+- Debug uses `Runner/Runner.entitlements` with `aps-environment` = `development`.
+- Release and Profile use `Runner/RunnerRelease.entitlements` with `aps-environment` = `production`.
+- Background Modes already include `remote-notification` in `Info.plist`. The Runner target enables Push Notifications and Background Modes.
+- `GoogleService-Info.plist` stays gitignored. When the local file is present at `Runner/GoogleService-Info.plist`, the **Copy GoogleService-Info.plist if present** build phase copies it into the app bundle. Builds without that file still succeed.
+- Place the Firebase iOS client config locally; do not commit it or the API service account.
+
 ## App icon / Organizer branding
 
 - Asset catalog: `Runner/Assets.xcassets/AppIcon.appiconset` (includes **1024** marketing icon).
