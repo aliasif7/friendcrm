@@ -27,7 +27,7 @@ Bottom tabs: **Home · People · Settings**. Archive is under People. Dark mode 
 - **Warmth** (`contact.warmth`) is relationship state from the API: `no_cadence | never | due | overdue | warm | archived`.
 - **Home buckets** (`contact.homeBucket` / `GET /v1/home`) are list sections: `overdue | due | upcoming | ok`. “Soon” badges use `homeBucket`, not warmth.
 - New contacts with a cadence and no last-contacted date are **due immediately** until a reach-out is logged (or a last-contacted date is set on the form).
-- Push: `PushService` no-ops until Firebase configs exist; Settings → Enable requests permission and registers the FCM token via `POST /v1/me/devices`. Notification taps deep-link with `data.contactId`.
+- Push: `PushService` no-ops until Firebase configs exist; Settings → **Gentle reminders** toggle requests permission and registers the FCM token via `POST /v1/me/devices` (off calls `DELETE /v1/me/devices`). Notification taps deep-link with `data.contactId`.
 
 ## Run
 

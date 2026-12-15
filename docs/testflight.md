@@ -142,7 +142,7 @@ flutter build ipa --dart-define-from-file=config/release.json
 
 - Do **not** block TestFlight on `GoogleService-Info.plist`.
 - FlutterFire pods (`firebase_core`, `firebase_messaging`) **must** still be installed via CocoaPods so Xcode can compile `GeneratedPluginRegistrant.m`. That is compile-time only; runtime init no-ops without the plist.
-- App runs UI without Firebase files; Settings → Enable push explains when FCM is missing.
+- App runs UI without Firebase files; Settings → Gentle reminders explains when FCM is missing.
 - Wire push later via [`firebase-setup.md`](./firebase-setup.md).
 
 ### Troubleshoot: `Module 'firebase_core' not found`

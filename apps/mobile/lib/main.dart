@@ -59,7 +59,10 @@ class _EmberBootstrapState extends State<EmberBootstrap> {
     final tokens = TokenStore();
     final auth = AuthState(tokens);
     final theme = ThemeController();
-    final push = PushService(registerDevice: auth.registerDevice);
+    final push = PushService(
+      registerDevice: auth.registerDevice,
+      unregisterDevice: auth.unregisterDevice,
+    );
 
     try {
       await theme.load().timeout(_themeTimeout);

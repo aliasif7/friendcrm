@@ -193,6 +193,14 @@ class AuthState extends ChangeNotifier {
     );
   }
 
+  Future<void> unregisterDevice(String token) async {
+    await _client.request(
+      'DELETE',
+      '/me/devices',
+      body: {'token': token},
+    );
+  }
+
   Future<void> logout() async {
     final refresh = await _tokens.getRefreshToken();
     try {

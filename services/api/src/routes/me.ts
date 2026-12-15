@@ -109,4 +109,22 @@ router.post(
   }),
 );
 
+router.delete(
+  "/devices",
+  asyncHandler(async (req, res) => {
+    const userId = (req as AuthedRequest).userId;
+    const body = z
+      .object({
+        token: z.string().min(10).max(512),
+      })
+      .parse(req.body);
+
+    await prisma.devicePushToken.deleteMany({
+      where: { userId, token: body.token },
+    });
+
+    return res.status(204).send();
+  }),
+);
+
 export default router;
