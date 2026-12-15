@@ -208,11 +208,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Text('Why Ember?', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Text(
-            'An ember is the quiet glow that stays after a fire — not a blaze, '
-            'just warmth that lasts. Friendships work the same way: a small '
-            'hello now and then keeps the connection alive. Ember helps you '
-            'notice when it is time to reach out, so the people you care about '
-            'stay warm.',
+            'An ember is that little glow left after a fire dies down. '
+            'Friendships are kind of the same. You do not need a big gesture, '
+            'just a hello every so often. Ember keeps a quiet list of the '
+            'people you want to stay close with, and nudges you when it might '
+            'be time to say hi.',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                   height: 1.45,
