@@ -16,6 +16,17 @@ void main() {
     );
   }
 
+  testWidgets('EmberMark spins an orbit ring like the splash', (tester) async {
+    await tester.pumpWidget(wrap(const EmberMark(size: 48)));
+    await tester.pump();
+
+    expect(find.byType(EmberMark), findsOneWidget);
+    expect(find.byType(CustomPaint), findsWidgets);
+
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump(const Duration(milliseconds: 800));
+  });
+
   testWidgets('EmberLoader shows mark and optional label', (tester) async {
     await tester.pumpWidget(
       wrap(const EmberLoader(size: 48, label: 'Gathering people…')),
@@ -27,7 +38,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.byType(CustomPaint), findsWidgets);
 
-    // Breathe (~360ms) + spin controllers both tick without throwing.
+    // Breathe (~360ms) + mark spin both tick without throwing.
     await tester.pump(const Duration(milliseconds: 180));
     await tester.pump(const Duration(milliseconds: 180));
     await tester.pump(const Duration(milliseconds: 800));
