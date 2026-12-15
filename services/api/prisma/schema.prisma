@@ -26,9 +26,11 @@ model User {
   refreshTokens      RefreshToken[]
   passwordResetTokens PasswordResetToken[]
   contacts           Contact[]
+  contactGroups      ContactGroup[]
   reachOutEvents     ReachOutEvent[]
   devicePushTokens   DevicePushToken[]
   notificationLogs   NotificationLog[]
+  groupNotificationLogs GroupNotificationLog[]
 
   @@map("users")
 }
@@ -91,6 +93,7 @@ model Contact {
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   reachOutEvents ReachOutEvent[]
   notificationLogs NotificationLog[]
+  groupMemberships ContactGroupMember[]
 
   @@index([userId, archivedAt])
   @@index([userId, nextDueAt])
@@ -100,6 +103,41 @@ model Contact {
 enum ReachOutKind {
   reach_out
   snooze
+}
+
+/// Named circle of people with its own message cadence (e.g. college friends).
+model ContactGroup {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  name            String
+  notes           String?   @db.VarChar(2000)
+  cadenceDays     Int?      @map("cadence_days")
+  lastMessagedAt  DateTime? @map("last_messaged_at")
+  nextDueAt       DateTime? @map("next_due_at")
+  mutedUntil      DateTime? @map("muted_until")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user              User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  members           ContactGroupMember[]
+  notificationLogs  GroupNotificationLog[]
+
+  @@index([userId, nextDueAt])
+  @@map("contact_groups")
+}
+
+model ContactGroupMember {
+  id        String   @id @default(uuid()) @db.Uuid
+  groupId   String   @map("group_id") @db.Uuid
+  contactId String   @map("contact_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  group   ContactGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  contact Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, contactId])
+  @@index([contactId])
+  @@map("contact_group_members")
 }
 
 model ReachOutEvent {
@@ -162,4 +200,21 @@ model NotificationLog {
   @@unique([contactId, dueCycleKey])
   @@index([userId])
   @@map("notification_logs")
+}
+
+/// Dedupes group due pushes the same way NotificationLog does for contacts.
+model GroupNotificationLog {
+  id          String             @id @default(uuid()) @db.Uuid
+  userId      String             @map("user_id") @db.Uuid
+  groupId     String             @map("group_id") @db.Uuid
+  dueCycleKey String             @map("due_cycle_key")
+  sentAt      DateTime           @default(now()) @map("sent_at")
+  status      NotificationStatus @default(sent)
+
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group ContactGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, dueCycleKey])
+  @@index([userId])
+  @@map("group_notification_logs")
 }

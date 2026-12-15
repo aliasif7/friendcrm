@@ -3,10 +3,18 @@ import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { requireAuth, AuthedRequest } from "../middleware/auth";
 import { homeBucket } from "../lib/cadence";
-import { serializeContact } from "../services/serialize";
+import { serializeContact, serializeGroup } from "../services/serialize";
 
 const router = Router();
 router.use(requireAuth);
+
+const groupInclude = {
+  members: {
+    include: { contact: true },
+    orderBy: { contact: { name: "asc" as const } },
+  },
+  _count: { select: { members: true } },
+};
 
 router.get(
   "/",
@@ -14,12 +22,18 @@ router.get(
     const userId = (req as AuthedRequest).userId;
 
     // Every active contact appears on Home (reach-out, upcoming, or warm).
-    const [activeCount, contacts] = await Promise.all([
+    // Due groups are listed separately so a circle reminder is not buried.
+    const [activeCount, contacts, groups] = await Promise.all([
       prisma.contact.count({
         where: { userId, archivedAt: null },
       }),
       prisma.contact.findMany({
         where: { userId, archivedAt: null },
+        orderBy: [{ nextDueAt: "asc" }, { name: "asc" }],
+      }),
+      prisma.contactGroup.findMany({
+        where: { userId },
+        include: groupInclude,
         orderBy: [{ nextDueAt: "asc" }, { name: "asc" }],
       }),
     ]);
@@ -52,7 +66,27 @@ router.get(
 
     warm.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 
-    return res.json({ overdue, due, upcoming, warm, activeCount, okCount });
+    const dueGroups = [];
+    const upcomingGroups = [];
+    for (const g of groups) {
+      const dto = serializeGroup(g, now);
+      if (dto.homeBucket === "overdue" || dto.homeBucket === "due") {
+        dueGroups.push(dto);
+      } else if (dto.homeBucket === "upcoming") {
+        upcomingGroups.push(dto);
+      }
+    }
+
+    return res.json({
+      overdue,
+      due,
+      upcoming,
+      warm,
+      activeCount,
+      okCount,
+      dueGroups,
+      upcomingGroups,
+    });
   }),
 );
 

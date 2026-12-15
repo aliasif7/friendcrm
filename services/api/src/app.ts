@@ -8,11 +8,13 @@ import { sendError } from "./lib/errors";
 import authRoutes from "./routes/auth";
 import meRoutes from "./routes/me";
 import contactsRoutes from "./routes/contacts";
+import groupsRoutes from "./routes/groups";
 import homeRoutes from "./routes/home";
 import appRoutes from "./routes/app";
 import testReminderRoutes from "./temporary/testReminder";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { runDueNotificationsJob } from "./jobs/dueNotifications";
+import { runGroupDueNotificationsJob } from "./jobs/groupDueNotifications";
 import { runDailyRemindersJob } from "./jobs/dailyReminders";
 import { requireAuth } from "./middleware/auth";
 import { getPushMode } from "./services/push";
@@ -52,6 +54,7 @@ export function createApp() {
   // TEMPORARY: POST /v1/me/test-reminder. Remove with src/temporary/testReminder.ts.
   app.use("/v1/me", testReminderRoutes);
   app.use("/v1/contacts", contactsRoutes);
+  app.use("/v1/groups", groupsRoutes);
   app.use("/v1/home", homeRoutes);
 
   // Manual trigger for local/dev ops (auth required)
@@ -63,8 +66,9 @@ export function createApp() {
         return res.status(404).json({ error: { code: "not_found", message: "Not found" } });
       }
       const summary = await runDueNotificationsJob();
+      const groups = await runGroupDueNotificationsJob();
       const daily = await runDailyRemindersJob();
-      return res.json({ summary, daily });
+      return res.json({ summary, groups, daily });
     }),
   );
 
