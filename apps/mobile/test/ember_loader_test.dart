@@ -33,7 +33,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 800));
   });
 
-  testWidgets('EmberSplashScreen is midnight with wordmark', (tester) async {
+  testWidgets('EmberSplashScreen is midnight mark-only (no wordmark)',
+      (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: EmberSplashScreen(),
@@ -43,7 +44,7 @@ void main() {
 
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
     expect(scaffold.backgroundColor, EmberColors.midnight);
-    expect(find.text('Ember'), findsOneWidget);
+    expect(find.text('Ember'), findsNothing);
     expect(find.byType(EmberMark), findsOneWidget);
     expect(find.byType(EmberLoader), findsOneWidget);
     expect(find.byType(CustomPaint), findsWidgets);

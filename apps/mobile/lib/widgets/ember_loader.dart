@@ -14,17 +14,13 @@ class EmberLoader extends StatefulWidget {
     super.key,
     this.size = 56,
     this.label,
-    this.showWordmark = false,
   });
 
   /// Edge length of the Ember mark.
   final double size;
 
-  /// Optional quiet caption under the mark.
+  /// Optional quiet caption under the mark (never the Ember wordmark).
   final String? label;
-
-  /// When true, shows the Ember wordmark under the mark (splash use).
-  final bool showWordmark;
 
   @override
   State<EmberLoader> createState() => _EmberLoaderState();
@@ -131,20 +127,8 @@ class _EmberLoaderState extends State<EmberLoader>
             },
             child: EmberMark(size: size),
           ),
-          if (widget.showWordmark) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Ember',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: dark
-                        ? EmberColors.textPrimaryDark
-                        : EmberColors.textPrimaryLight,
-                    letterSpacing: 0.4,
-                  ),
-            ),
-          ],
           if (widget.label != null) ...[
-            SizedBox(height: widget.showWordmark ? 10 : 16),
+            const SizedBox(height: 16),
             Text(
               widget.label!,
               textAlign: TextAlign.center,
@@ -249,7 +233,6 @@ class EmberSplashScreen extends StatelessWidget {
         child: Center(
           child: EmberLoader(
             size: 88,
-            showWordmark: true,
             label: label,
           ),
         ),
