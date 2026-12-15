@@ -3,7 +3,7 @@ import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 
 export async function sendPasswordResetEmail(to: string, resetUrl: string): Promise<"sent" | "stubbed"> {
-  const subject = "Reset your Friend CRM password";
+  const subject = "Reset your Ember password";
   const text = `Reset your password using this link (expires in 1 hour):\n\n${resetUrl}\n\nIf you did not request this, ignore this email.`;
   const html = `<p>Reset your password using this link (expires in 1 hour):</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>If you did not request this, ignore this email.</p>`;
 

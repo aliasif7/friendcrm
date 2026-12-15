@@ -7,7 +7,7 @@ const app = createApp();
 
 // Bind all interfaces so Docker / Railway / Fly can reach the process.
 app.listen(env.PORT, "0.0.0.0", () => {
-  logger.info({ port: env.PORT }, "Friend CRM API listening");
+  logger.info({ port: env.PORT }, "Ember API listening");
   if (env.EMBED_WORKER) {
     startDueNotificationWorker();
   }

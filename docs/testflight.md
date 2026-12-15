@@ -1,6 +1,6 @@
-# Friend CRM → TestFlight (UI testing)
+# Ember → TestFlight (UI testing)
 
-Goal: install Friend CRM on iPhones via TestFlight for **UI testing**. Push / FCM can stay stubbed. Agents cannot finish App Store Connect upload without Ali’s Apple team, certificates, and ASC API key.
+Goal: install Ember (formerly Friend CRM) on iPhones via TestFlight for **UI testing**. Push / FCM can stay stubbed. Agents cannot finish App Store Connect upload without Ali’s Apple team, certificates, and ASC API key.
 
 **Bundle ID (locked):** `com.friendcrm.friendCrm`
 
@@ -43,7 +43,7 @@ Goal: install Friend CRM on iPhones via TestFlight for **UI testing**. Push / FC
    - For **UI-only** TestFlight you can leave Push Notifications off (entitlements stay empty).  
    - When enabling FCM later: turn on **Push Notifications**, add `aps-environment` to entitlements, drop in `GoogleService-Info.plist`.
 4. **App Store Connect** → **My Apps** → **+** → New App  
-   - Platform iOS · Name Friend CRM · Bundle ID `com.friendcrm.friendCrm` · SKU e.g. `friendcrm-ios`
+   - Platform iOS · Name Ember · Bundle ID `com.friendcrm.friendCrm` · SKU e.g. `friendcrm-ios`
 5. **Privacy / compliance** — Info.plist already declares non-exempt encryption = false (standard HTTPS).
 6. **Install iOS pods (required once / after plugin changes)** — fixes `Module 'firebase_core' not found`:
    ```bash
@@ -54,7 +54,7 @@ Goal: install Friend CRM on iPhones via TestFlight for **UI testing**. Push / FC
    ```
    Always open **`ios/Runner.xcworkspace`** (never `Runner.xcodeproj` alone).  
    Real `GoogleService-Info.plist` is **not** required for Archive; push stays stubbed until Firebase is wired.
-7. **Confirm AppIcon before Archive** — Xcode → Runner → **Assets → AppIcon** must preview the mint Friend CRM icon (incl. 1024). If you still see empty/Flutter blue, `git pull` and Clean Build Folder. Organizer should say **Friend CRM** (build from `pubspec` `+N`), not a blue-compass **Runner**.
+7. **Confirm AppIcon before Archive** — Xcode → Runner → **Assets → AppIcon** must preview the Ember gold glow on midnight navy (incl. 1024). If you still see empty/Flutter blue, `git pull` and Clean Build Folder. Organizer should say **Ember** (build from `pubspec` `+N`), not a blue-compass **Runner**. The bundle id stays `com.friendcrm.friendCrm`.
 8. **Archive (recommended first path — no CI secrets)**  
    ```bash
    cd apps/mobile

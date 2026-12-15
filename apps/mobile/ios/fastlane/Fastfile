@@ -67,7 +67,7 @@ platform :ios do
       api_key: api_key,
       ipa: ipa,
       skip_waiting_for_build_processing: true,
-      changelog: ENV["TESTFLIGHT_CHANGELOG"] || "Friend CRM UI TestFlight build (push may be stubbed).",
+      changelog: ENV["TESTFLIGHT_CHANGELOG"] || "Ember UI TestFlight build (push may be stubbed).",
     )
   end
 end

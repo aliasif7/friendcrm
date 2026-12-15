@@ -9,6 +9,8 @@ export function serializeUser(user: User) {
     email: user.email,
     displayName: user.displayName,
     timezone: user.timezone,
+    dailyReminderEnabled: user.dailyReminderEnabled,
+    dailyReminderTime: user.dailyReminderTime,
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
   };

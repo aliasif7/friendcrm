@@ -13,6 +13,11 @@ model User {
   passwordHash String    @map("password_hash")
   displayName  String?   @map("display_name")
   timezone     String    @default("UTC")
+  // Optional daily reminder (default off). Time is "HH:MM" in the user's timezone.
+  dailyReminderEnabled  Boolean   @default(false) @map("daily_reminder_enabled")
+  dailyReminderTime     String    @default("09:00") @map("daily_reminder_time")
+  // Local date (YYYY-MM-DD, user timezone) of the last daily reminder sent — one per day.
+  lastDailyReminderDate String?   @map("last_daily_reminder_date")
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
   // Unused in MVP — account delete is hard cascade. Kept for a possible grace period later.

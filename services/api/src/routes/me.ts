@@ -5,6 +5,7 @@ import { asyncHandler } from "../middleware/asyncHandler";
 import { requireAuth, AuthedRequest } from "../middleware/auth";
 import { serializeUser } from "../services/serialize";
 import { AppError } from "../lib/errors";
+import { isValidDailyReminderTime } from "../lib/dailyReminder";
 
 const router = Router();
 
@@ -29,10 +30,20 @@ router.patch(
       .object({
         timezone: z.string().min(1).max(64).optional(),
         displayName: z.string().min(1).max(120).nullable().optional(),
+        dailyReminderEnabled: z.boolean().optional(),
+        dailyReminderTime: z
+          .string()
+          .refine(isValidDailyReminderTime, "Use 24-hour HH:MM")
+          .optional(),
       })
       .parse(req.body);
 
-    if (body.timezone === undefined && body.displayName === undefined) {
+    if (
+      body.timezone === undefined &&
+      body.displayName === undefined &&
+      body.dailyReminderEnabled === undefined &&
+      body.dailyReminderTime === undefined
+    ) {
       throw new AppError(422, "validation_error", "No fields to update");
     }
 
@@ -41,6 +52,12 @@ router.patch(
       data: {
         ...(body.timezone !== undefined ? { timezone: body.timezone } : {}),
         ...(body.displayName !== undefined ? { displayName: body.displayName } : {}),
+        ...(body.dailyReminderEnabled !== undefined
+          ? { dailyReminderEnabled: body.dailyReminderEnabled }
+          : {}),
+        ...(body.dailyReminderTime !== undefined
+          ? { dailyReminderTime: body.dailyReminderTime }
+          : {}),
       },
     });
     return res.json({ user: serializeUser(user) });

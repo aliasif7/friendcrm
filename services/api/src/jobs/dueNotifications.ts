@@ -70,10 +70,10 @@ export async function runDueNotificationsJob(): Promise<{
       continue;
     }
 
-    const title = `Time to reach out to ${contact.name}`;
+    const title = `It's been a while with ${contact.name}`;
     const body =
       (contact.howYouKnowThem && contact.howYouKnowThem.slice(0, 80)) ||
-      "Open Friend CRM to see your notes";
+      "Open Ember when you have a quiet moment";
 
     const tokens = contact.user.devicePushTokens.map((d) => d.token);
     const status = await sendPushToTokens(tokens, {

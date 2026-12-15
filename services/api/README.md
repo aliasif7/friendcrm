@@ -1,4 +1,4 @@
-# Friend CRM API
+# Ember API
 
 Node.js + TypeScript REST API and due-notification worker.
 
@@ -12,6 +12,8 @@ Node.js + TypeScript REST API and due-notification worker.
 | `src/routes/home.ts` | Overdue / Due / Upcoming buckets |
 | `src/lib/cadence.ts` | `nextDueAt`, warmth, home buckets, cadence presets |
 | `src/jobs/dueNotifications.ts` | Idempotent due pushes (`NotificationLog`) |
+| `src/jobs/dailyReminders.ts` | Optional once-a-day reminder via the same FCM send path |
+| `src/lib/dailyReminder.ts` | Local-time window for the daily reminder |
 | `src/services/push.ts` | FCM send or stub when credentials missing |
 | `src/services/serialize.ts` | Public camelCase JSON DTOs |
 
@@ -65,6 +67,7 @@ curl -X POST http://localhost:3000/v1/admin/run-due-notifications \
 | `npm run db:push` | Push schema without migration files |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run test:cadence` | Cadence / warmth / home-bucket unit checks |
+| `npm run test:daily-reminder` | Daily reminder time-window checks |
 | `npm run test:push-credentials` | Firebase credential resolution checks |
 
 Auth: email/password with JWT access + opaque refresh tokens. Password reset emails stub to logs unless SMTP/Resend is configured. FCM setup: repo `docs/firebase-setup.md`.

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../models/contact.dart';
+import '../theme/warm_copy.dart';
+import '../theme/warmth.dart';
+import 'glow_avatar.dart';
 
 class ContactTile extends StatelessWidget {
   const ContactTile({
@@ -9,99 +11,66 @@ class ContactTile extends StatelessWidget {
     required this.contact,
     required this.onTap,
     this.trailingLabel,
+    this.pulse = false,
   });
 
   final Contact contact;
   final VoidCallback onTap;
   final String? trailingLabel;
-
-  /// Prefer Home bucket for list badges when present; fall back to warmth.
-  String _badgeKey() {
-    final bucket = contact.homeBucket;
-    if (bucket == 'upcoming') return 'upcoming';
-    if (bucket == 'overdue' || bucket == 'due') return bucket!;
-    return contact.warmth;
-  }
-
-  Color _badgeColor(BuildContext context) {
-    switch (_badgeKey()) {
-      case 'overdue':
-      case 'never':
-        return const Color(0xFFB42318);
-      case 'due':
-        return const Color(0xFFB54708);
-      case 'upcoming':
-        return const Color(0xFF027A48);
-      default:
-        return Theme.of(context).colorScheme.outline;
-    }
-  }
-
-  String _badgeText() {
-    switch (_badgeKey()) {
-      case 'never':
-        return 'Never';
-      case 'overdue':
-        return 'Overdue';
-      case 'due':
-        return 'Due';
-      case 'upcoming':
-        return 'Soon';
-      case 'warm':
-        return 'Warm';
-      case 'no_cadence':
-        return 'No cadence';
-      case 'ok':
-        return 'Warm';
-      default:
-        return contact.warmth;
-    }
-  }
+  final bool pulse;
 
   @override
   Widget build(BuildContext context) {
-    final due = contact.nextDueAt;
-    final parts = <String>[];
-    if (contact.cadenceDays != null) {
-      parts.add('Every ${contact.cadenceDays}d');
-    }
-    if (contact.howYouKnowThem?.isNotEmpty == true) {
-      parts.add(contact.howYouKnowThem!);
-    } else if (due != null) {
-      parts.add('Due ${DateFormat.MMMd().format(due.toLocal())}');
-    } else if (contact.cadenceDays == null) {
-      parts.add('No cadence');
-    }
-    final subtitle = parts.join(' · ');
+    final theme = Theme.of(context);
+    final glow = glowWarmthFor(warmth: contact.warmth, homeBucket: contact.homeBucket);
+    final note = lastTalkedNote(contact);
+    final nudge = trailingLabel ?? suggestedNudge(contact);
 
-    return ListTile(
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      title: Text(
-        contact.name,
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      ),
-      subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: _badgeColor(context).withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              trailingLabel ?? _badgeText(),
-              style: TextStyle(
-                color: _badgeColor(context),
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+    return Card(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              GlowAvatar(
+                name: contact.name,
+                warmth: glow,
+                pulse: pulse,
               ),
-            ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      contact.name,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      note,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      nudge,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

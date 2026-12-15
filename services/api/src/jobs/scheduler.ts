@@ -1,6 +1,7 @@
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import { runDueNotificationsJob } from "./dueNotifications";
+import { runDailyRemindersJob } from "./dailyReminders";
 
 let timer: NodeJS.Timeout | null = null;
 let running = false;
@@ -20,6 +21,7 @@ export function startDueNotificationWorker() {
     running = true;
     try {
       await runDueNotificationsJob();
+      await runDailyRemindersJob();
     } catch (err) {
       logger.error({ err }, "Due-notification job crashed");
     } finally {

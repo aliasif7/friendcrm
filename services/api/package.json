@@ -2,7 +2,7 @@
   "name": "@friendcrm/api",
   "version": "1.0.0",
   "private": true,
-  "description": "Friend CRM REST API + due-notification worker",
+  "description": "Ember REST API + due-notification worker",
   "main": "dist/index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",
@@ -17,6 +17,7 @@
     "db:push": "prisma db push",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:cadence": "tsx src/lib/cadence.test.ts",
+    "test:daily-reminder": "tsx src/lib/dailyReminder.test.ts",
     "test:push-credentials": "tsx src/services/pushCredentials.test.ts",
     "test:test-reminder": "tsx src/temporary/testReminder.test.ts"
   },

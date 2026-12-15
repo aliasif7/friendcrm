@@ -1,6 +1,6 @@
-# Friend CRM — Flutter client
+# Ember — Flutter client
 
-iOS + Android app for the Friend CRM MVP.
+iOS + Android app for Ember (formerly Friend CRM). Bundle and package IDs are unchanged.
 
 ## Layout
 
@@ -15,10 +15,11 @@ lib/
     settings/      # Timezone, push permission, sign out, delete account
   services/        # ApiClient, TokenStore, PushService (FCM)
   state/           # AuthState, ContactsState (Provider)
-  widgets/         # Shared tiles
+  theme/           # Midnight and Glow theme, warmth, warm copy
+  widgets/         # Contact cards, glow avatars, Ember mark
 ```
 
-Bottom tabs: **Home · Contacts · Settings**. Archive is under Contacts.
+Bottom tabs: **Home · People · Settings**. Archive is under People. Dark mode is the default; Settings can switch to light.
 
 ## Cadence / warmth / push (client contract)
 
