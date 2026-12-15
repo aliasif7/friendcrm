@@ -18,7 +18,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:cadence": "tsx src/lib/cadence.test.ts",
     "test:daily-reminder": "tsx src/lib/dailyReminder.test.ts",
-    "test:push-credentials": "tsx src/services/pushCredentials.test.ts"
+    "test:push-credentials": "tsx src/services/pushCredentials.test.ts",
+    "test:test-reminder": "tsx src/temporary/testReminder.test.ts"
   },
   "engines": {
     "node": ">=20"

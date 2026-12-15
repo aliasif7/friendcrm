@@ -9,6 +9,7 @@ import authRoutes from "./routes/auth";
 import meRoutes from "./routes/me";
 import contactsRoutes from "./routes/contacts";
 import homeRoutes from "./routes/home";
+import testReminderRoutes from "./temporary/testReminder";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { runDueNotificationsJob } from "./jobs/dueNotifications";
 import { runDailyRemindersJob } from "./jobs/dailyReminders";
@@ -44,6 +45,8 @@ export function createApp() {
 
   app.use("/v1/auth", authRoutes);
   app.use("/v1/me", meRoutes);
+  // TEMPORARY: POST /v1/me/test-reminder. Remove with src/temporary/testReminder.ts.
+  app.use("/v1/me", testReminderRoutes);
   app.use("/v1/contacts", contactsRoutes);
   app.use("/v1/home", homeRoutes);
 
