@@ -7,6 +7,49 @@ import 'package:flutter/foundation.dart';
 typedef DeviceRegistrar = Future<void> Function(String token, String platform);
 typedef ContactDeepLinkHandler = void Function(String contactId);
 
+/// Shown when iOS notification permission is granted but APNs never arrives.
+const String kApnsTokenMissingMessage =
+    'iOS push is not ready yet — the APNs device token is still missing. '
+    'Confirm Push Notifications is enabled for this App ID, that the app was '
+    'built with the Push capability, then restart the app and try again.';
+
+/// True when [error] is the Firebase "APNS token has not been set yet" failure.
+bool isApnsTokenMissingError(Object error) {
+  if (error is FirebaseException) {
+    if (error.code == 'apns-token-not-set') return true;
+    final message = error.message ?? '';
+    if (message.contains('APNS token has not been set') ||
+        message.contains('apns-token-not-set')) {
+      return true;
+    }
+  }
+  final text = error.toString();
+  return text.contains('apns-token-not-set') ||
+      text.contains('APNS token has not been set');
+}
+
+/// Polls until an APNs token appears, or returns null after [attempts].
+///
+/// On a real device APNs often lands a short time after notification permission
+/// is granted. Calling FCM [getToken] before that throws
+/// `firebase_messaging/apns-token-not-set`.
+Future<String?> waitForApnsToken({
+  required Future<String?> Function() getApnsToken,
+  int attempts = 10,
+  Duration delay = const Duration(milliseconds: 400),
+}) async {
+  for (var i = 0; i < attempts; i++) {
+    final token = await getApnsToken();
+    if (token != null && token.isNotEmpty) {
+      return token;
+    }
+    if (i < attempts - 1) {
+      await Future<void>.delayed(delay);
+    }
+  }
+  return null;
+}
+
 /// Registers for FCM when Firebase is configured; otherwise no-ops gracefully.
 class PushService extends ChangeNotifier {
   PushService({
@@ -20,6 +63,10 @@ class PushService extends ChangeNotifier {
   bool permissionAsked = false;
   bool permissionGranted = false;
   String? lastToken;
+
+  /// Human-readable reason the last Enable / register attempt failed.
+  /// Prefer this over raw Firebase exception text in the UI.
+  String? lastError;
 
   Future<void> init() async {
     try {
@@ -55,8 +102,11 @@ class PushService extends ChangeNotifier {
 
   Future<bool> requestPermissionAndRegister() async {
     permissionAsked = true;
+    lastError = null;
     if (!_firebaseReady) {
       permissionGranted = false;
+      lastError =
+          'Reminders are not available yet — Firebase is not configured on this build.';
       notifyListeners();
       return false;
     }
@@ -71,16 +121,19 @@ class PushService extends ChangeNotifier {
             settings.authorizationStatus == AuthorizationStatus.provisional;
 
     if (!permissionGranted) {
+      lastError =
+          'Notification permission was not granted. Enable notifications for Ember in iOS Settings, then try again.';
       notifyListeners();
       return false;
     }
 
-    final token = await FirebaseMessaging.instance.getToken();
+    final token = await _fetchFcmToken();
     if (token == null) {
       notifyListeners();
       return false;
     }
     lastToken = token;
+    lastError = null;
     await _upsert(token);
     notifyListeners();
     return true;
@@ -94,12 +147,11 @@ class PushService extends ChangeNotifier {
   /// TEMPORARY: used by the Settings test-reminder control.
   /// Returns an error when permission is off or this device has no push token.
   Future<({String? error, String? token})> inspectTestReminderTarget() async {
+    lastError = null;
     if (!_firebaseReady) {
-      return (
-        error:
-            'This device has no push token because Firebase is not configured.',
-        token: null,
-      );
+      lastError =
+          'This device has no push token because Firebase is not configured.';
+      return (error: lastError, token: null);
     }
 
     final settings = await FirebaseMessaging.instance.getNotificationSettings();
@@ -108,25 +160,57 @@ class PushService extends ChangeNotifier {
             settings.authorizationStatus == AuthorizationStatus.provisional;
     permissionAsked = true;
     permissionGranted = allowed;
-    notifyListeners();
     if (!allowed) {
-      return (
-        error:
-            'Notification permission is off. Enable push notifications, then try again.',
-        token: null,
-      );
+      lastError =
+          'Notification permission is off. Enable push notifications, then try again.';
+      notifyListeners();
+      return (error: lastError, token: null);
     }
 
     var token = lastToken;
-    token ??= await FirebaseMessaging.instance.getToken();
+    token ??= await _fetchFcmToken();
+    notifyListeners();
     if (token == null || token.isEmpty) {
       return (
-        error:
+        error: lastError ??
             'This device has no push token. Enable push notifications, then try again.',
         token: null,
       );
     }
     lastToken = token;
+    lastError = null;
     return (error: null, token: token);
+  }
+
+  /// Waits for the iOS APNs token when needed, then requests an FCM token.
+  /// Sets [lastError] to a clear human message on failure; never leaves the
+  /// raw Firebase APNs exception as the primary copy.
+  Future<String?> _fetchFcmToken() async {
+    if (Platform.isIOS) {
+      final apns = await waitForApnsToken(
+        getApnsToken: () => FirebaseMessaging.instance.getAPNSToken(),
+      );
+      if (apns == null) {
+        lastError = kApnsTokenMissingMessage;
+        debugPrint(
+          'PushService: APNs token still missing after retries; skipping getToken.',
+        );
+        return null;
+      }
+    }
+
+    try {
+      return await FirebaseMessaging.instance.getToken();
+    } catch (e, st) {
+      if (isApnsTokenMissingError(e)) {
+        lastError = kApnsTokenMissingMessage;
+        debugPrint('PushService: getToken failed — APNs still missing: $e');
+        return null;
+      }
+      lastError =
+          'Could not register for push notifications. Restart the app and try again.';
+      debugPrint('PushService: getToken failed: $e\n$st');
+      return null;
+    }
   }
 }
