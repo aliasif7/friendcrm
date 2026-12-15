@@ -1,7 +1,7 @@
 name: friend_crm
 description: Ember — a quiet place for the people you want to keep close
 publish_to: "none"
-version: 1.0.0+7
+version: 1.0.0+8
 
 environment:
   sdk: ^3.10.1
