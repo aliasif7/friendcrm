@@ -11,6 +11,7 @@ import contactsRoutes from "./routes/contacts";
 import homeRoutes from "./routes/home";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { runDueNotificationsJob } from "./jobs/dueNotifications";
+import { runDailyRemindersJob } from "./jobs/dailyReminders";
 import { requireAuth } from "./middleware/auth";
 import { getPushMode } from "./services/push";
 
@@ -55,7 +56,8 @@ export function createApp() {
         return res.status(404).json({ error: { code: "not_found", message: "Not found" } });
       }
       const summary = await runDueNotificationsJob();
-      return res.json({ summary });
+      const daily = await runDailyRemindersJob();
+      return res.json({ summary, daily });
     }),
   );
 

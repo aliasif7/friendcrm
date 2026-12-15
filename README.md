@@ -122,11 +122,14 @@ See `services/api/.env.example` for a full template.
 - New contacts with a cadence and **no** `lastContactedAt` are **due immediately** (`nextDueAt = now`).
 - Warmth / Home buckets: Overdue (never contacted or past due by ≥ one cadence), Due, Upcoming (within 7 days).
 - One push per contact per due cycle (`NotificationLog` uniqueness on `contactId + dueCycleKey`).
+- Optional **daily reminder** (`dailyReminderEnabled`, default off). When on, the worker sends one FCM push per local day at or after `dailyReminderTime` (`HH:MM`, default `09:00`) in the user's timezone. Delivery lands on the next worker tick (about 15 minutes by default).
 - Account delete is an immediate cascade.
 
 ### Auth surface (`/v1`)
 
 `POST /auth/signup` · `POST /auth/login` · `POST /auth/refresh` · `POST /auth/logout` · `POST /auth/forgot-password` · `POST /auth/reset-password` · `GET|PATCH|DELETE /me` · `POST /me/devices`
+
+`PATCH /me` also accepts `dailyReminderEnabled` (boolean) and `dailyReminderTime` (`HH:MM`). Both are returned on the user object.
 
 ### Contacts surface
 
