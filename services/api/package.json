@@ -19,7 +19,8 @@
     "test:cadence": "tsx src/lib/cadence.test.ts",
     "test:daily-reminder": "tsx src/lib/dailyReminder.test.ts",
     "test:push-credentials": "tsx src/services/pushCredentials.test.ts",
-    "test:test-reminder": "tsx src/temporary/testReminder.test.ts"
+    "test:test-reminder": "tsx src/temporary/testReminder.test.ts",
+    "test:app-version": "tsx src/lib/appVersion.test.ts"
   },
   "engines": {
     "node": ">=20"

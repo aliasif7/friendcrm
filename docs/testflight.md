@@ -156,9 +156,30 @@ flutter build ipa --dart-define-from-file=config/release.json
 
 ---
 
+## Force-update older TestFlight builds
+
+Ember checks `GET /v1/app/version` on cold start. If this install’s build number (`pubspec.yaml` `+N`) is **below** the API’s `ios.minBuildNumber`, the app shows a blocking **Update Ember** screen (no dismiss) and opens TestFlight via `IOS_UPDATE_URL` (default `itms-beta://`).
+
+| Railway / API env | Meaning |
+|-------------------|---------|
+| `MIN_IOS_BUILD_NUMBER` | Oldest allowed iOS build. `0` = no enforcement (default). |
+| `IOS_UPDATE_URL` | URL opened by the Update button (default `itms-beta://`). |
+
+**How to retire old builds**
+
+1. Ship a build that includes the force-update client (this feature).
+2. Upload the next TestFlight binary (e.g. `1.0.0+15`).
+3. After that build is available to testers, set Railway `MIN_IOS_BUILD_NUMBER=15` and redeploy the API.
+4. Older installs open only the update gate until they install build 15+.
+
+Check fails open (network/timeout → app continues) so a downed API cannot brick everyone. `GET /healthz` also reports `minIosBuildNumber` for ops.
+
+---
+
 ## Smoke on a TestFlight device
 
 1. App launches to Welcome (no Firebase crash).
 2. Settings (after login) shows expected `API · release · https://…`.
 3. Sign up → create contact → Home buckets render.
 4. Push stays stubbed until Firebase + APNs are configured.
+5. With `MIN_IOS_BUILD_NUMBER` above this install’s build, cold start shows the update gate only.

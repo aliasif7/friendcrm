@@ -40,6 +40,13 @@ const envSchema = z.object({
     .optional()
     .default("true")
     .transform((v) => v !== "false" && v !== "0"),
+  /** Oldest iOS build (pubspec +N) allowed. 0 = no force-update. */
+  MIN_IOS_BUILD_NUMBER: z.coerce.number().int().nonnegative().default(0),
+  /** Oldest Android build allowed. 0 = no force-update. */
+  MIN_ANDROID_BUILD_NUMBER: z.coerce.number().int().nonnegative().default(0),
+  /** Opens TestFlight / store when the client is below the minimum. */
+  IOS_UPDATE_URL: z.string().default("itms-beta://"),
+  ANDROID_UPDATE_URL: z.string().default(""),
 });
 
 export const env = envSchema.parse(process.env);
