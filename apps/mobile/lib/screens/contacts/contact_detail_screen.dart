@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/contact.dart';
 import '../../services/api_client.dart';
+import '../../services/contact_photo_picker.dart';
 import '../../state/contacts_state.dart';
 import '../../theme/warm_copy.dart';
 import '../../theme/warmth.dart';
@@ -26,6 +28,8 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
   bool _loading = true;
   String? _error;
   bool _pulse = false;
+  bool _savingPhoto = false;
+  final _photoPicker = ContactPhotoPicker();
 
   @override
   void initState() {
@@ -121,6 +125,73 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
     await _reload();
   }
 
+  Future<void> _pickOrClearPhoto() async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from gallery'),
+              onTap: () => Navigator.pop(ctx, 'gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.pop(ctx, 'camera'),
+            ),
+            if (_contact?.photoData != null)
+              ListTile(
+                leading: const Icon(Icons.hide_image_outlined),
+                title: const Text('Remove photo'),
+                onTap: () => Navigator.pop(ctx, 'remove'),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+
+    setState(() => _savingPhoto = true);
+    try {
+      if (action == 'remove') {
+        final updated = await context.read<ContactsState>().updateContact(
+              widget.contactId,
+              {'photoData': null},
+            );
+        if (!mounted) return;
+        setState(() => _contact = updated);
+        return;
+      }
+
+      final source =
+          action == 'camera' ? ImageSource.camera : ImageSource.gallery;
+      final encoded = await _photoPicker.pick(source: source);
+      if (encoded == null || !mounted) return;
+
+      final updated = await context.read<ContactsState>().updateContact(
+            widget.contactId,
+            {'photoData': encoded},
+          );
+      if (!mounted) return;
+      setState(() => _contact = updated);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$e')),
+      );
+    } finally {
+      if (mounted) setState(() => _savingPhoto = false);
+    }
+  }
+
   Future<void> _delete() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -183,14 +254,52 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                     children: [
                       Center(
-                        child: GlowAvatar(
-                          name: c!.name,
-                          warmth: glowWarmthFor(
-                            warmth: c.warmth,
-                            homeBucket: c.homeBucket,
+                        child: GestureDetector(
+                          onTap: _savingPhoto ? null : _pickOrClearPhoto,
+                          child: Stack(
+                            alignment: Alignment.bottomRight,
+                            children: [
+                              GlowAvatar(
+                                name: c!.name,
+                                warmth: glowWarmthFor(
+                                  warmth: c.warmth,
+                                  homeBucket: c.homeBucket,
+                                ),
+                                photoData: c.photoData,
+                                size: 84,
+                                pulse: _pulse,
+                              ),
+                              if (_savingPhoto)
+                                const Positioned.fill(
+                                  child: Center(child: EmberLoader(size: 28)),
+                                )
+                              else
+                                Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: theme.colorScheme.surface,
+                                    border: Border.all(
+                                      color: theme.colorScheme.outlineVariant,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.photo_camera_outlined,
+                                    size: 16,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
                           ),
-                          size: 84,
-                          pulse: _pulse,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Center(
+                        child: TextButton(
+                          onPressed: _savingPhoto ? null : _pickOrClearPhoto,
+                          child: Text(
+                            c.photoData == null ? 'Add a photo' : 'Change photo',
+                          ),
                         ),
                       ),
                       const SizedBox(height: 12),

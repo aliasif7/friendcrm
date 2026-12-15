@@ -83,6 +83,8 @@ model Contact {
   archivedAt       DateTime?         @map("archived_at")
   // Worker skips while mutedUntil > now; no mute API in MVP (PRD Could).
   mutedUntil       DateTime?         @map("muted_until")
+  // Optional avatar: base64 JPEG/PNG without data-URI prefix (client-compressed).
+  photoData        String?           @map("photo_data") @db.Text
   createdAt        DateTime          @default(now()) @map("created_at")
   updatedAt        DateTime          @updatedAt @map("updated_at")
 

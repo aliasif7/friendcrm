@@ -132,8 +132,8 @@ List<ImportMatch> matchDeviceContacts({
 
 /// Body for POST /contacts from a device candidate.
 ///
-/// No cadence on import — avoids flooding Home with brand-new "say hello"
-/// rows. People can set a rhythm later.
+/// Defaults to a monthly reminder rhythm so imported people land on Home
+/// with a clear cadence. Users can change it later.
 Map<String, dynamic> emberBodyFromDeviceContact(DeviceContactCandidate c) {
   final email = normalizeEmailKey(c.email);
   final phone = c.phone?.trim();
@@ -155,6 +155,6 @@ Map<String, dynamic> emberBodyFromDeviceContact(DeviceContactCandidate c) {
     'email': email,
     'phone': phoneValue,
     'preferredChannel': channel,
-    'cadenceDays': null,
+    'cadenceDays': 30,
   };
 }

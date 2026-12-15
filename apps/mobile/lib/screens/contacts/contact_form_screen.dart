@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/cadence.dart';
 import '../../models/contact.dart';
 import '../../services/api_client.dart';
+import '../../services/contact_photo_picker.dart';
 import '../../state/contacts_state.dart';
+import '../../theme/warmth.dart';
 import '../../widgets/ember_loader.dart';
+import '../../widgets/glow_avatar.dart';
 
 class ContactFormScreen extends StatefulWidget {
   const ContactFormScreen({super.key, this.contactId});
@@ -29,9 +33,12 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
   String? _channel;
   String _cadencePreset = 'monthly';
   DateTime? _lastContactedAt;
+  String? _photoData;
+  bool _photoCleared = false;
   bool _loading = false;
   bool _saving = false;
   String? _error;
+  final _photoPicker = ContactPhotoPicker();
 
   @override
   void initState() {
@@ -52,6 +59,8 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
       _phone.text = c.phone ?? '';
       _channel = c.preferredChannel;
       _lastContactedAt = c.lastContactedAt;
+      _photoData = c.photoData;
+      _photoCleared = false;
       _cadencePreset = cadencePresetForDays(c.cadenceDays);
       if (_cadencePreset == 'custom' && c.cadenceDays != null) {
         _customDays.text = '${c.cadenceDays}';
@@ -85,6 +94,58 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
     return cadenceDaysForPreset(_cadencePreset);
   }
 
+  Future<void> _pickPhoto() async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from gallery'),
+              onTap: () => Navigator.pop(ctx, 'gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.pop(ctx, 'camera'),
+            ),
+            if (_photoData != null)
+              ListTile(
+                leading: const Icon(Icons.hide_image_outlined),
+                title: const Text('Remove photo'),
+                onTap: () => Navigator.pop(ctx, 'remove'),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+    if (action == 'remove') {
+      setState(() {
+        _photoData = null;
+        _photoCleared = true;
+      });
+      return;
+    }
+    try {
+      final source =
+          action == 'camera' ? ImageSource.camera : ImageSource.gallery;
+      final encoded = await _photoPicker.pick(source: source);
+      if (encoded == null || !mounted) return;
+      setState(() {
+        _photoData = encoded;
+        _photoCleared = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
   Future<void> _pickLastContacted() async {
     final now = DateTime.now();
     final picked = await showDatePicker(
@@ -115,6 +176,11 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
         'cadenceDays': _resolveCadence(),
         'lastContactedAt': _lastContactedAt?.toUtc().toIso8601String(),
       };
+      if (_photoData != null) {
+        body['photoData'] = _photoData;
+      } else if (_photoCleared && widget.contactId != null) {
+        body['photoData'] = null;
+      }
       final state = context.read<ContactsState>();
       final Contact contact;
       if (widget.contactId == null) {
@@ -149,11 +215,31 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                Center(
+                  child: GestureDetector(
+                    onTap: _pickPhoto,
+                    child: GlowAvatar(
+                      name: _name.text.trim().isEmpty ? 'Someone' : _name.text,
+                      warmth: GlowWarmth.cold,
+                      photoData: _photoData,
+                      size: 72,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Center(
+                  child: TextButton(
+                    onPressed: _pickPhoto,
+                    child: Text(_photoData == null ? 'Add a photo' : 'Change photo'),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 TextField(
                   controller: _name,
                   decoration: const InputDecoration(
                     labelText: 'Name *',
                   ),
+                  onChanged: (_) => setState(() {}),
                 ),
                 const SizedBox(height: 12),
                 TextField(

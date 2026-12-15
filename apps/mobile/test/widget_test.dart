@@ -6,7 +6,7 @@ import 'package:friend_crm/theme/warm_copy.dart';
 import 'package:friend_crm/theme/warmth.dart';
 
 void main() {
-  test('Contact.fromJson parses warmth and dates', () {
+  test('Contact.fromJson parses warmth, photo, and dates', () {
     final contact = Contact.fromJson({
       'id': '00000000-0000-0000-0000-000000000001',
       'name': 'Sam',
@@ -20,6 +20,7 @@ void main() {
       'nextDueAt': '2026-12-07T00:00:00.000Z',
       'archivedAt': null,
       'mutedUntil': null,
+      'photoData': 'abc123',
       'warmth': 'never',
       'homeBucket': 'overdue',
       'createdAt': '2026-12-07T00:00:00.000Z',
@@ -29,28 +30,73 @@ void main() {
     expect(contact.name, 'Sam');
     expect(contact.warmth, 'never');
     expect(contact.homeBucket, 'overdue');
+    expect(contact.photoData, 'abc123');
     expect(contact.isArchived, isFalse);
   });
 
-  test('HomeBuckets.fromJson uses activeCount for empty-state', () {
-    final emptyNudge = HomeBuckets.fromJson({
-      'overdue': [],
-      'due': [],
-      'upcoming': [],
-      'activeCount': 2,
+  test('HomeBuckets.fromJson includes warm and reachOut order', () {
+    Map<String, dynamic> contactJson({
+      required String id,
+      required String name,
+      required String warmth,
+      required String bucket,
+      String? nextDueAt,
+    }) =>
+        {
+          'id': id,
+          'name': name,
+          'warmth': warmth,
+          'homeBucket': bucket,
+          'nextDueAt': nextDueAt,
+          'createdAt': '2026-12-07T00:00:00.000Z',
+          'updatedAt': '2026-12-07T00:00:00.000Z',
+        };
+
+    final home = HomeBuckets.fromJson({
+      'overdue': [
+        contactJson(
+          id: '00000000-0000-0000-0000-000000000001',
+          name: 'Over',
+          warmth: 'overdue',
+          bucket: 'overdue',
+          nextDueAt: '2026-11-01T00:00:00.000Z',
+        ),
+      ],
+      'due': [
+        contactJson(
+          id: '00000000-0000-0000-0000-000000000002',
+          name: 'Due',
+          warmth: 'due',
+          bucket: 'due',
+          nextDueAt: '2026-12-06T00:00:00.000Z',
+        ),
+      ],
+      'upcoming': [
+        contactJson(
+          id: '00000000-0000-0000-0000-000000000003',
+          name: 'Soon',
+          warmth: 'warm',
+          bucket: 'upcoming',
+          nextDueAt: '2026-12-10T00:00:00.000Z',
+        ),
+      ],
+      'warm': [
+        contactJson(
+          id: '00000000-0000-0000-0000-000000000004',
+          name: 'Steady',
+          warmth: 'warm',
+          bucket: 'ok',
+          nextDueAt: '2026-12-30T00:00:00.000Z',
+        ),
+      ],
+      'activeCount': 4,
       'okCount': 1,
     });
-    expect(emptyNudge.bucketsEmpty, isTrue);
-    expect(emptyNudge.hasAnyContacts, isTrue);
-    expect(emptyNudge.activeCount, 2);
-    expect(emptyNudge.okCount, 1);
 
-    final trulyEmpty = HomeBuckets.fromJson({
-      'overdue': [],
-      'due': [],
-      'upcoming': [],
-    });
-    expect(trulyEmpty.hasAnyContacts, isFalse);
+    expect(home.bucketsEmpty, isFalse);
+    expect(home.warm, hasLength(1));
+    expect(home.reachOut.map((c) => c.name).toList(), ['Over', 'Due']);
+    expect(home.hasAnyContacts, isTrue);
   });
 
   test('AppUser daily reminder defaults off', () {
@@ -87,18 +133,26 @@ void main() {
     expect(kHomeBuckets.contains('upcoming'), isTrue);
   });
 
-  test('glow warmth follows recency without overdue labels', () {
-    expect(glowWarmthFor(warmth: 'warm'), GlowWarmth.warm);
-    expect(glowWarmthFor(warmth: 'due', homeBucket: 'due'), GlowWarmth.cooling);
-    expect(glowWarmthFor(warmth: 'warm', homeBucket: 'upcoming'), GlowWarmth.cooling);
-    expect(glowWarmthFor(warmth: 'overdue', homeBucket: 'overdue'), GlowWarmth.cold);
-    expect(glowWarmthFor(warmth: 'never', homeBucket: 'overdue'), GlowWarmth.cold);
-    expect(homeSectionTitle('overdue'), "It's been a while");
+  test('gold glow means reach out, not warm connection', () {
+    expect(
+      glowWarmthFor(warmth: 'overdue', homeBucket: 'overdue'),
+      GlowWarmth.warm,
+    );
+    expect(glowWarmthFor(warmth: 'due', homeBucket: 'due'), GlowWarmth.warm);
+    expect(glowWarmthFor(warmth: 'never', homeBucket: 'overdue'), GlowWarmth.warm);
+    expect(
+      glowWarmthFor(warmth: 'warm', homeBucket: 'upcoming'),
+      GlowWarmth.cooling,
+    );
+    expect(glowWarmthFor(warmth: 'warm', homeBucket: 'ok'), GlowWarmth.cold);
+    expect(glowWarmthFor(warmth: 'no_cadence'), GlowWarmth.cold);
+    expect(homeSectionTitle('reach_out'), 'Who to message');
+    expect(homeSectionTitle('warm'), 'Warm connections');
     expect(homeSectionTitle('overdue').toLowerCase().contains('overdue'), isFalse);
   });
 
-  test('suggested nudge stays warm', () {
-    final contact = Contact.fromJson({
+  test('suggested nudge and time left stay warm', () {
+    final overdue = Contact.fromJson({
       'id': '00000000-0000-0000-0000-000000000002',
       'name': 'Priya',
       'warmth': 'overdue',
@@ -106,7 +160,36 @@ void main() {
       'createdAt': '2026-12-07T00:00:00.000Z',
       'updatedAt': '2026-12-07T00:00:00.000Z',
     });
-    expect(suggestedNudge(contact), "It's been a while with Priya");
-    expect(suggestedNudge(contact).toUpperCase().contains('OVERDUE'), isFalse);
+    expect(suggestedNudge(overdue), "It's been a while with Priya");
+    expect(suggestedNudge(overdue).toUpperCase().contains('OVERDUE'), isFalse);
+    expect(warmthLabel(overdue), 'Reach out');
+
+    final upcoming = Contact.fromJson({
+      'id': '00000000-0000-0000-0000-000000000003',
+      'name': 'Alex',
+      'warmth': 'warm',
+      'homeBucket': 'upcoming',
+      'nextDueAt': '2026-12-10T15:00:00.000Z',
+      'createdAt': '2026-12-07T00:00:00.000Z',
+      'updatedAt': '2026-12-07T00:00:00.000Z',
+    });
+    final left = timeUntilReachOut(
+      upcoming,
+      now: DateTime.parse('2026-12-07T15:00:00.000Z'),
+    );
+    expect(left, 'in 3 days');
+    expect(suggestedNudge(upcoming, now: DateTime.parse('2026-12-07T15:00:00.000Z')), 'Hello in 3 days');
+
+    final warm = Contact.fromJson({
+      'id': '00000000-0000-0000-0000-000000000004',
+      'name': 'Jordan',
+      'warmth': 'warm',
+      'homeBucket': 'ok',
+      'cadenceDays': 30,
+      'createdAt': '2026-12-07T00:00:00.000Z',
+      'updatedAt': '2026-12-07T00:00:00.000Z',
+    });
+    expect(suggestedNudge(warm), 'Connection feels steady');
+    expect(warmthLabel(warm), 'Warm');
   });
 }

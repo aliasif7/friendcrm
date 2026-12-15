@@ -34,6 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final noContactsYet = bucketsEmpty && !home.hasAnyContacts;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final accent = dark ? EmberColors.accent : EmberColors.accentLight;
+    final reachOut = home.reachOut;
 
     return Scaffold(
       appBar: AppBar(
@@ -124,56 +125,40 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ],
                         )
-                      : bucketsEmpty
-                          ? ListView(
-                              padding: const EdgeInsets.all(24),
-                              children: [
-                                const SizedBox(height: 48),
-                                Text(
-                                  'Everyone feels close for now',
-                                  style: Theme.of(context).textTheme.headlineSmall,
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'You have ${home.activeCount} ${home.activeCount == 1 ? 'person' : 'people'} here. '
-                                  'Nobody is waiting on a hello today'
-                                  '${home.okCount > 0 ? ', and ${home.okCount} ${home.okCount == 1 ? 'is' : 'are'} still glowing' : ''}'
-                                  '${home.activeCount > home.okCount ? '. Some may like a reminder rhythm' : ''}'
-                                  '.',
-                                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      : ListView(
+                          children: [
+                            if (reachOut.isNotEmpty) ...[
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                                child: Text(
+                                  'Message these people first — gold glow means a hello is due.',
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                                       ),
                                 ),
-                                const SizedBox(height: 20),
-                                OutlinedButton(
-                                  onPressed: () => context.go('/contacts'),
-                                  child: const Text('See people'),
-                                ),
-                              ],
-                            )
-                          : ListView(
-                              children: [
-                                if (home.overdue.isNotEmpty)
-                                  _Section(
-                                    title: homeSectionTitle('overdue'),
-                                    contacts: home.overdue,
-                                    pulseId: state,
-                                  ),
-                                if (home.due.isNotEmpty)
-                                  _Section(
-                                    title: homeSectionTitle('due'),
-                                    contacts: home.due,
-                                    pulseId: state,
-                                  ),
-                                if (home.upcoming.isNotEmpty)
-                                  _Section(
-                                    title: homeSectionTitle('upcoming'),
-                                    contacts: home.upcoming,
-                                    pulseId: state,
-                                  ),
-                                const SizedBox(height: 88),
-                              ],
-                            ),
+                              ),
+                              _Section(
+                                title: homeSectionTitle('reach_out'),
+                                contacts: reachOut,
+                                pulseId: state,
+                              ),
+                            ],
+                            if (home.upcoming.isNotEmpty)
+                              _Section(
+                                title: homeSectionTitle('upcoming'),
+                                contacts: home.upcoming,
+                                pulseId: state,
+                                trailingFor: (c) => timeUntilReachOut(c),
+                              ),
+                            if (home.warm.isNotEmpty)
+                              _Section(
+                                title: homeSectionTitle('warm'),
+                                contacts: home.warm,
+                                pulseId: state,
+                              ),
+                            const SizedBox(height: 88),
+                          ],
+                        ),
         ),
       ),
     );
@@ -185,11 +170,13 @@ class _Section extends StatelessWidget {
     required this.title,
     required this.contacts,
     required this.pulseId,
+    this.trailingFor,
   });
 
   final String title;
   final List<Contact> contacts;
   final ContactsState pulseId;
+  final String Function(Contact)? trailingFor;
 
   @override
   Widget build(BuildContext context) {
@@ -209,6 +196,7 @@ class _Section extends StatelessWidget {
           (c) => ContactTile(
             contact: c,
             pulse: pulseId.recentlyLogged(c.id),
+            trailingLabel: trailingFor?.call(c),
             onTap: () => context.push('/contacts/${c.id}'),
           ),
         ),

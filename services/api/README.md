@@ -23,7 +23,7 @@ All contact/home/me routes require `Authorization: Bearer <access>`. Base path: 
 
 Documented in code headers on `src/lib/cadence.ts` and `src/jobs/dueNotifications.ts`. Short form:
 
-- `cadenceDays` null → no reminders; excluded from Home.
+- `cadenceDays` null → no reminders; Home lists under `warm` (no silent omissions).
 - Cadence + no `lastContactedAt` → `nextDueAt = now` (due immediately).
 - Warmth ≠ Home: warmth has no `upcoming`; Home uses `upcoming` for due within 7 days.
 - Overdue = past due by ≥ one full cadence, or never contacted with a cadence.

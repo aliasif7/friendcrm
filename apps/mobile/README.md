@@ -10,7 +10,7 @@ lib/
   models/          # Contact, User, cadence preset constants (keep in sync with API)
   screens/
     auth/          # Welcome, signup, forgot/reset password
-    home/          # Due / Overdue / Upcoming buckets
+    home/          # Reach-out / Coming up / Warm connections
     contacts/      # Active list, archive, detail, create/edit
     settings/      # Timezone, push permission, sign out, delete account
   services/        # ApiClient, TokenStore, PushService (FCM)
@@ -25,7 +25,7 @@ Bottom tabs: **Home · People · Settings**. Archive is under People. Dark mode 
 
 - Cadence presets live in `lib/models/cadence.dart` and must match `services/api/src/lib/cadence.ts`.
 - **Warmth** (`contact.warmth`) is relationship state from the API: `no_cadence | never | due | overdue | warm | archived`.
-- **Home buckets** (`contact.homeBucket` / `GET /v1/home`) are list sections: `overdue | due | upcoming | ok`. “Soon” badges use `homeBucket`, not warmth.
+- **Home buckets** (`contact.homeBucket` / `GET /v1/home`) are list sections: `overdue | due | upcoming | ok` (plus `warm` array for ok + no-cadence). Gold avatar glow means reach-out is due — not that the connection is warm.
 - New contacts with a cadence and no last-contacted date are **due immediately** until a reach-out is logged (or a last-contacted date is set on the form).
 - Push: `PushService` no-ops until Firebase configs exist; Settings → **Gentle reminders** toggle requests permission and registers the FCM token via `POST /v1/me/devices` (off calls `DELETE /v1/me/devices`). Notification taps deep-link with `data.contactId`.
 

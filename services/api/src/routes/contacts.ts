@@ -22,6 +22,17 @@ function paramId(req: { params: { id?: string } }): string {
 
 const channelEnum = z.enum(["text", "email", "call", "other"]);
 
+/** ~180KB base64 ≈ a small compressed avatar. */
+const photoDataSchema = z
+  .string()
+  .max(250_000)
+  .nullable()
+  .optional()
+  .refine(
+    (v) => v == null || v === "" || /^[A-Za-z0-9+/=\s]+$/.test(v),
+    { message: "photoData must be base64" },
+  );
+
 const contactBodySchema = z.object({
   name: z.string().min(1).max(120),
   howYouKnowThem: z.string().max(500).nullable().optional(),
@@ -31,6 +42,7 @@ const contactBodySchema = z.object({
   preferredChannel: channelEnum.nullable().optional(),
   cadenceDays: z.number().int().min(1).max(365).nullable().optional(),
   lastContactedAt: z.string().datetime().nullable().optional(),
+  photoData: photoDataSchema,
 });
 
 const patchSchema = contactBodySchema.partial();
@@ -100,6 +112,13 @@ router.post(
       now,
     });
 
+    const photoData =
+      body.photoData === undefined
+        ? null
+        : body.photoData === "" || body.photoData === null
+          ? null
+          : body.photoData.replace(/\s/g, "");
+
     const contact = await prisma.contact.create({
       data: {
         userId,
@@ -112,6 +131,7 @@ router.post(
         cadenceDays,
         lastContactedAt,
         nextDueAt,
+        photoData,
       },
     });
 
@@ -157,6 +177,13 @@ router.patch(
       timezone,
     });
 
+    const photoData =
+      body.photoData === undefined
+        ? undefined
+        : body.photoData === "" || body.photoData === null
+          ? null
+          : body.photoData.replace(/\s/g, "");
+
     const contact = await prisma.contact.update({
       where: { id: existing.id },
       data: {
@@ -172,6 +199,7 @@ router.patch(
           : {}),
         ...(body.cadenceDays !== undefined ? { cadenceDays: body.cadenceDays } : {}),
         ...(body.lastContactedAt !== undefined ? { lastContactedAt } : {}),
+        ...(photoData !== undefined ? { photoData } : {}),
         nextDueAt,
       },
     });

@@ -48,6 +48,7 @@ export function serializeContact(
     nextDueAt: contact.nextDueAt?.toISOString() ?? null,
     archivedAt: contact.archivedAt?.toISOString() ?? null,
     mutedUntil: contact.mutedUntil?.toISOString() ?? null,
+    photoData: contact.photoData ?? null,
     warmth,
     homeBucket: bucket,
     createdAt: contact.createdAt.toISOString(),
@@ -68,6 +69,7 @@ export type ContactDto = {
   nextDueAt: string | null;
   archivedAt: string | null;
   mutedUntil: string | null;
+  photoData: string | null;
   warmth: WarmthStatus;
   homeBucket: HomeBucket | null;
   createdAt: string;

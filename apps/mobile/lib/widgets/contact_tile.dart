@@ -38,6 +38,7 @@ class ContactTile extends StatelessWidget {
               GlowAvatar(
                 name: contact.name,
                 warmth: glow,
+                photoData: contact.photoData,
                 pulse: pulse,
               ),
               const SizedBox(width: 12),
