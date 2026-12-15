@@ -12,6 +12,7 @@ import 'screens/contacts/archive_screen.dart';
 import 'screens/contacts/contact_detail_screen.dart';
 import 'screens/contacts/contact_form_screen.dart';
 import 'screens/contacts/contacts_screen.dart';
+import 'screens/contacts/import_contacts_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'screens/settings/settings_screen.dart';
 import 'screens/shell.dart';
@@ -190,6 +191,10 @@ class _EmberAppState extends State<EmberApp> {
                     GoRoute(
                       path: 'new',
                       builder: (_, _) => const ContactFormScreen(),
+                    ),
+                    GoRoute(
+                      path: 'import',
+                      builder: (_, _) => const ImportContactsScreen(),
                     ),
                     GoRoute(
                       path: ':id',

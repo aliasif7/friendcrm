@@ -134,12 +134,31 @@ class ContactsState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<Contact> createContact(Map<String, dynamic> body) async {
+  Future<Contact> createContact(
+    Map<String, dynamic> body, {
+    bool refreshLists = true,
+  }) async {
     final json = await _client.request('POST', '/contacts', body: body);
     final contact = Contact.fromJson(json['contact'] as Map<String, dynamic>);
     upsertContact(contact);
-    await Future.wait([refreshHome(), refreshContacts()]);
+    if (refreshLists) {
+      await Future.wait([refreshHome(), refreshContacts()]);
+    }
     return contact;
+  }
+
+  /// Creates several people, refreshing Home / People once at the end.
+  Future<List<Contact>> createContacts(
+    List<Map<String, dynamic>> bodies,
+  ) async {
+    final created = <Contact>[];
+    for (final body in bodies) {
+      created.add(await createContact(body, refreshLists: false));
+    }
+    if (created.isNotEmpty) {
+      await Future.wait([refreshHome(), refreshContacts()]);
+    }
+    return created;
   }
 
   Future<Contact> updateContact(String id, Map<String, dynamic> body) async {
