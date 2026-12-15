@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -26,6 +29,9 @@ Future<void> main() async {
 }
 
 /// Shows the branded splash while theme, push, and auth finish starting.
+///
+/// Network / Firebase stalls cannot pin the splash forever: push and auth each
+/// have timeouts, and any failure falls through to the welcome / login route.
 class EmberBootstrap extends StatefulWidget {
   const EmberBootstrap({super.key});
 
@@ -35,6 +41,8 @@ class EmberBootstrap extends StatefulWidget {
 
 class _EmberBootstrapState extends State<EmberBootstrap> {
   static const _minSplash = Duration(milliseconds: 400);
+  static const _themeTimeout = Duration(seconds: 3);
+  static const _pushTimeout = Duration(seconds: 8);
 
   AuthState? _auth;
   ThemeController? _theme;
@@ -53,8 +61,23 @@ class _EmberBootstrapState extends State<EmberBootstrap> {
     final theme = ThemeController();
     final push = PushService(registerDevice: auth.registerDevice);
 
-    await theme.load();
-    await push.init();
+    try {
+      await theme.load().timeout(_themeTimeout);
+    } on TimeoutException {
+      debugPrint('Theme load timed out; continuing with default appearance');
+    } catch (e) {
+      debugPrint('Theme load failed: $e');
+    }
+
+    try {
+      await push.init().timeout(_pushTimeout);
+    } on TimeoutException {
+      debugPrint('Push init timed out; continuing without FCM ready');
+    } catch (e) {
+      debugPrint('Push init failed: $e');
+    }
+
+    // AuthState.bootstrap has its own timeout and clears tokens on failure.
     await auth.bootstrap();
 
     final elapsed = DateTime.now().difference(started);
