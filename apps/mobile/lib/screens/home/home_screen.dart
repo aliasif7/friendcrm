@@ -117,6 +117,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               onPressed: () => context.push('/contacts/new'),
                               child: const Text('Add someone'),
                             ),
+                            const SizedBox(height: 8),
+                            OutlinedButton(
+                              onPressed: () => context.push('/contacts/import'),
+                              child: const Text('From your phone'),
+                            ),
                           ],
                         )
                       : bucketsEmpty
