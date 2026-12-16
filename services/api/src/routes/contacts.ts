@@ -10,6 +10,7 @@ import { computeNextDueAt } from "../lib/cadence";
 import { serializeContact, serializeReachOut } from "../services/serialize";
 import { generateLifeUpdateDrafts } from "../services/messageDrafts";
 import { findDuplicateLifeUpdate } from "../services/shareConfirm";
+import { normalizeInstagramHandle } from "../services/shareInterpretCore";
 
 const router = Router();
 router.use(requireAuth);
@@ -45,6 +46,12 @@ const contactBodySchema = z.object({
     .string()
     .url()
     .max(2000)
+    .nullable()
+    .optional()
+    .or(z.literal("")),
+  instagramHandle: z
+    .string()
+    .max(100)
     .nullable()
     .optional()
     .or(z.literal("")),
@@ -140,6 +147,10 @@ router.post(
           body.linkedinUrl === undefined || body.linkedinUrl === ""
             ? null
             : body.linkedinUrl,
+        instagramHandle:
+          body.instagramHandle === undefined || body.instagramHandle === ""
+            ? null
+            : normalizeInstagramHandle(body.instagramHandle),
         preferredChannel: body.preferredChannel ?? null,
         cadenceDays,
         lastContactedAt,
@@ -213,6 +224,14 @@ router.patch(
                 body.linkedinUrl === "" || body.linkedinUrl === null
                   ? null
                   : body.linkedinUrl,
+            }
+          : {}),
+        ...(body.instagramHandle !== undefined
+          ? {
+              instagramHandle:
+                body.instagramHandle === "" || body.instagramHandle === null
+                  ? null
+                  : normalizeInstagramHandle(body.instagramHandle),
             }
           : {}),
         ...(body.preferredChannel !== undefined

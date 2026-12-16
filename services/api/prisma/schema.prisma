@@ -81,6 +81,8 @@ model Contact {
   phone            String?
   /// LinkedIn profile URL saved after share-to-Ember confirm (future auto-match).
   linkedinUrl      String?           @map("linkedin_url") @db.VarChar(2000)
+  /// Instagram handle without @ (lowercase), for share-to-Ember IG matching.
+  instagramHandle  String?           @map("instagram_handle") @db.VarChar(100)
   preferredChannel PreferredChannel? @map("preferred_channel")
   cadenceDays      Int?              @map("cadence_days")
   lastContactedAt  DateTime?         @map("last_contacted_at")

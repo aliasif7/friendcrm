@@ -6,7 +6,9 @@ import { asyncHandler } from "../middleware/asyncHandler";
 import { requireAuth, AuthedRequest } from "../middleware/auth";
 import { interpretShare } from "../services/shareInterpret";
 import {
+  instagramProfileUrl,
   matchContacts,
+  normalizeInstagramHandle,
   shouldAutoSave,
   type ShareIdentityHint,
 } from "../services/shareInterpretCore";
@@ -43,15 +45,20 @@ async function loadIdentityHints(userId: string): Promise<ShareIdentityHint[]> {
     select: { contactId: true, kind: true, key: true },
   });
   return rows
-    .filter((r) => r.kind === "linkedin_url" || r.kind === "name_alias")
+    .filter(
+      (r) =>
+        r.kind === "linkedin_url" ||
+        r.kind === "instagram_handle" ||
+        r.kind === "name_alias",
+    )
     .map((r) => ({
       contactId: r.contactId,
-      kind: r.kind as "linkedin_url" | "name_alias",
+      kind: r.kind as "linkedin_url" | "instagram_handle" | "name_alias",
       key: r.key,
     }));
 }
 
-/** POST /v1/share/interpret — parse a LinkedIn share / screenshot and match friends. */
+/** POST /v1/share/interpret — parse a LinkedIn/Instagram share and match friends. */
 router.post(
   "/interpret",
   asyncHandler(async (req, res) => {
@@ -81,6 +88,7 @@ const confirmSchema = z.object({
   updateType: lifeUpdateTypeEnum.default("other"),
   personName: z.string().trim().max(200).nullable().optional(),
   linkedinUrl: z.string().trim().max(2000).nullable().optional().or(z.literal("")),
+  instagramHandle: z.string().trim().max(100).nullable().optional().or(z.literal("")),
   sourceUrl: z.string().trim().max(2000).nullable().optional().or(z.literal("")),
 });
 
@@ -100,24 +108,39 @@ router.post(
 
     const linkedinUrl =
       body.linkedinUrl && body.linkedinUrl.length > 0 ? body.linkedinUrl : null;
+    const instagramHandle = normalizeInstagramHandle(
+      body.instagramHandle && body.instagramHandle.length > 0
+        ? body.instagramHandle
+        : null,
+    );
     const sourceUrl =
       (body.sourceUrl && body.sourceUrl.length > 0 ? body.sourceUrl : null) ??
-      linkedinUrl;
+      linkedinUrl ??
+      (instagramHandle ? instagramProfileUrl(instagramHandle) : null);
 
     await learnShareIdentity({
       userId,
       contactId: contact.id,
       personName: body.personName,
       linkedinUrl,
+      instagramHandle,
     });
 
-    let updatedContact = contact;
+    const patch: { linkedinUrl?: string | null; instagramHandle?: string | null } = {};
     if (linkedinUrl && linkedinUrl !== contact.linkedinUrl) {
-      updatedContact = await prisma.contact.update({
-        where: { id: contact.id },
-        data: { linkedinUrl },
-      });
+      patch.linkedinUrl = linkedinUrl;
     }
+    if (instagramHandle && instagramHandle !== contact.instagramHandle) {
+      patch.instagramHandle = instagramHandle;
+    }
+
+    const updatedContact =
+      Object.keys(patch).length > 0
+        ? await prisma.contact.update({
+            where: { id: contact.id },
+            data: patch,
+          })
+        : contact;
 
     const duplicate = await findDuplicateLifeUpdate({
       userId,

@@ -125,8 +125,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 ListTile(
                   leading: const Icon(Icons.ios_share_outlined),
-                  title: const Text('From a LinkedIn share'),
-                  subtitle: const Text('Paste a post or drop in a screenshot'),
+                  title: const Text('From a social share'),
+                  subtitle: const Text('LinkedIn or Instagram — paste or screenshot'),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     context.push('/share');

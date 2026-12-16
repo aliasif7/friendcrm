@@ -9,7 +9,7 @@ import '../../services/life_update.dart';
 import '../../services/share_ingest.dart';
 import '../../state/contacts_state.dart';
 
-/// Confirm a LinkedIn share / screenshot → match friend → save update + profile link.
+/// Confirm a LinkedIn/Instagram share → match friend → save update + profile/handle.
 class ShareIngestScreen extends StatefulWidget {
   const ShareIngestScreen({super.key, this.initial});
 
@@ -30,6 +30,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
   String _updateType = 'other';
   final _summaryCtrl = TextEditingController();
   final _linkedinCtrl = TextEditingController();
+  final _instagramCtrl = TextEditingController();
   final _personCtrl = TextEditingController();
 
   bool _interpreting = false;
@@ -61,6 +62,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
     _textCtrl.dispose();
     _summaryCtrl.dispose();
     _linkedinCtrl.dispose();
+    _instagramCtrl.dispose();
     _personCtrl.dispose();
     super.dispose();
   }
@@ -96,7 +98,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
   Future<void> _runInterpret() async {
     final payload = _payload;
     if (payload.isEmpty) {
-      setState(() => _error = 'Paste a LinkedIn link or add a screenshot first.');
+      setState(() => _error = 'Paste a LinkedIn or Instagram link, or add a screenshot.');
       return;
     }
     setState(() {
@@ -120,6 +122,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
         _personCtrl.text = result.extract.personName ?? '';
         _summaryCtrl.text = summary;
         _linkedinCtrl.text = result.extract.linkedinUrl ?? '';
+        _instagramCtrl.text = result.extract.instagramHandle ?? '';
         _updateType = parsed.updateType;
         _interpreting = false;
       });
@@ -163,9 +166,15 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
     });
     final state = context.read<ContactsState>();
     final linkedin = _linkedinCtrl.text.trim();
+    final ig = _instagramCtrl.text.trim().replaceFirst(RegExp(r'^@'), '');
     final source = linkedin.isNotEmpty
         ? linkedin
-        : (_extract?.linkedinUrl ?? extractSourceUrl(_textCtrl.text));
+        : (ig.isNotEmpty
+            ? 'https://www.instagram.com/$ig/'
+            : (_extract?.linkedinUrl ??
+                (_extract?.instagramHandle != null
+                    ? 'https://www.instagram.com/${_extract!.instagramHandle}/'
+                    : extractSourceUrl(_textCtrl.text))));
     try {
       final result = await state.confirmShare(
         contactId: contact.id,
@@ -175,6 +184,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
             ? (_extract?.personName)
             : _personCtrl.text.trim(),
         linkedinUrl: linkedin.isEmpty ? null : linkedin,
+        instagramHandle: ig.isEmpty ? null : ig,
         sourceUrl: source,
       );
       if (!mounted) return;
@@ -248,9 +258,11 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
     });
     try {
       final linkedin = _linkedinCtrl.text.trim();
+      final ig = _instagramCtrl.text.trim().replaceFirst(RegExp(r'^@'), '');
       final contact = await context.read<ContactsState>().createContact({
         'name': name,
         if (linkedin.isNotEmpty) 'linkedinUrl': linkedin,
+        if (ig.isNotEmpty) 'instagramHandle': ig,
       });
       if (!mounted) return;
       setState(() {
@@ -289,7 +301,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
           Text(
-            'Drop a LinkedIn post or screenshot. Ember will guess who it is and log the update.',
+            'Drop a LinkedIn or Instagram post/screenshot. Ember matches who it is and logs the update.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -301,7 +313,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
             maxLines: 6,
             decoration: const InputDecoration(
               labelText: 'Link or caption',
-              hintText: 'Paste a LinkedIn URL or post text',
+              hintText: 'Paste a LinkedIn or Instagram URL / caption',
               alignLabelWithHint: true,
             ),
           ),
@@ -439,9 +451,18 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
               controller: _linkedinCtrl,
               decoration: const InputDecoration(
                 labelText: 'LinkedIn profile URL',
-                hintText: 'Saved on their Ember profile for next time',
+                hintText: 'Optional — saved for next LinkedIn share',
               ),
               keyboardType: TextInputType.url,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _instagramCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Instagram handle',
+                hintText: 'username without @ — saved on their profile',
+                prefixText: '@',
+              ),
             ),
             const SizedBox(height: 24),
             FilledButton(
@@ -457,7 +478,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
             const SizedBox(height: 8),
             Text(
               'This logs a life update only. It does not count as a hello. '
-              'Ember remembers who you confirmed for next time.',
+              'Ember remembers LinkedIn URLs and Instagram handles you confirm.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

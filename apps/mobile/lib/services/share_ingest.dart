@@ -23,12 +23,16 @@ class ShareExtract {
     this.personName,
     this.updateSummary,
     this.linkedinUrl,
+    this.instagramHandle,
+    this.platform = 'unknown',
     this.confidence = 'low',
   });
 
   final String? personName;
   final String? updateSummary;
   final String? linkedinUrl;
+  final String? instagramHandle;
+  final String platform;
   final String confidence;
 
   factory ShareExtract.fromJson(Map<String, dynamic> json) {
@@ -36,6 +40,8 @@ class ShareExtract {
       personName: json['personName'] as String?,
       updateSummary: json['updateSummary'] as String?,
       linkedinUrl: json['linkedinUrl'] as String?,
+      instagramHandle: json['instagramHandle'] as String?,
+      platform: json['platform'] as String? ?? 'unknown',
       confidence: json['confidence'] as String? ?? 'low',
     );
   }
@@ -64,6 +70,8 @@ class ShareMatch {
     switch (reason) {
       case 'linkedin_url':
         return 'Matched LinkedIn profile';
+      case 'instagram_handle':
+        return 'Matched Instagram handle';
       case 'learned_alias':
         return 'Remembered from a past share';
       case 'exact_name':
@@ -100,7 +108,6 @@ class ShareConfirmResult {
   final bool duplicate;
 }
 
-/// Compress a share screenshot for `/v1/share/interpret` (keeps under API 6mb JSON).
 Uint8List compressShareImage(Uint8List raw, {int maxWidth = 1280, int quality = 72}) {
   final decoded = img.decodeImage(raw);
   if (decoded == null) return raw;

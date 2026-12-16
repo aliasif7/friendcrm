@@ -2,15 +2,19 @@ import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import {
   heuristicExtract,
+  normalizeInstagramHandle,
   normalizeLinkedInUrl,
   type ShareExtract,
+  type SharePlatform,
 } from "./shareInterpretCore";
 
 export {
+  extractInstagramHandle,
   extractLinkedInUrl,
   heuristicExtract,
   matchContacts,
   nameMatchScore,
+  normalizeInstagramHandle,
   normalizeLinkedInUrl,
   type ShareExtract,
   type ShareMatch,
@@ -28,12 +32,15 @@ async function callClaudeJson(content: AnthropicContent[]): Promise<ShareExtract
   if (!key) return null;
 
   const system = [
-    "You extract LinkedIn share context for a personal CRM called Ember.",
+    "You extract social share context for a personal CRM called Ember.",
+    "Supports LinkedIn and Instagram posts, reels, and profile shares.",
     "Return ONLY JSON with keys: personName (string|null), updateSummary (string|null),",
-    "linkedinUrl (string|null), confidence (high|medium|low).",
-    "personName = the person who posted or is featured (not the viewer).",
-    "updateSummary = one short plain sentence of what happened (job, move, launch, etc).",
-    "Prefer a profile URL (linkedin.com/in/...) when visible; else null.",
+    "linkedinUrl (string|null), instagramHandle (string|null),",
+    "platform (linkedin|instagram|unknown), confidence (high|medium|low).",
+    "personName = display name of the person who posted or is featured (not the viewer).",
+    "instagramHandle = username without @ when this is Instagram (or null).",
+    "linkedinUrl = linkedin.com/in/... when LinkedIn (or null).",
+    "updateSummary = one short plain sentence of what happened.",
     "No markdown. No em dashes.",
   ].join(" ");
 
@@ -65,11 +72,19 @@ async function callClaudeJson(content: AnthropicContent[]): Promise<ShareExtract
     if (!text) return null;
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) return null;
-    const parsed = JSON.parse(jsonMatch[0]) as Partial<ShareExtract>;
+    const parsed = JSON.parse(jsonMatch[0]) as Partial<ShareExtract> & {
+      platform?: string;
+    };
     const confidence =
       parsed.confidence === "high" || parsed.confidence === "medium" || parsed.confidence === "low"
         ? parsed.confidence
         : "medium";
+    const platform: SharePlatform =
+      parsed.platform === "linkedin" ||
+      parsed.platform === "instagram" ||
+      parsed.platform === "unknown"
+        ? parsed.platform
+        : "unknown";
     return {
       personName: typeof parsed.personName === "string" ? parsed.personName.trim() || null : null,
       updateSummary:
@@ -78,6 +93,11 @@ async function callClaudeJson(content: AnthropicContent[]): Promise<ShareExtract
         typeof parsed.linkedinUrl === "string"
           ? normalizeLinkedInUrl(parsed.linkedinUrl) || null
           : null,
+      instagramHandle:
+        typeof parsed.instagramHandle === "string"
+          ? normalizeInstagramHandle(parsed.instagramHandle)
+          : null,
+      platform,
       confidence,
     };
   } catch (err) {
@@ -112,17 +132,33 @@ export async function interpretShare(input: {
   content.push({
     type: "text",
     text: text
-      ? `Shared content / caption:\n${text.slice(0, 4000)}\n\nExtract personName, updateSummary, linkedinUrl.`
-      : "This is a LinkedIn screenshot or share. Extract personName, updateSummary, linkedinUrl.",
+      ? `Shared content / caption:\n${text.slice(0, 4000)}\n\nExtract personName, updateSummary, linkedinUrl, instagramHandle, platform.`
+      : "This is a LinkedIn or Instagram screenshot/share. Extract personName, updateSummary, linkedinUrl, instagramHandle, platform.",
   });
 
   const ai = await callClaudeJson(content);
   if (!ai) return heuristic;
 
+  const platform =
+    ai.platform !== "unknown"
+      ? ai.platform
+      : heuristic.platform !== "unknown"
+        ? heuristic.platform
+        : ai.linkedinUrl
+          ? "linkedin"
+          : ai.instagramHandle || heuristic.instagramHandle
+            ? "instagram"
+            : "unknown";
+
   return {
     personName: ai.personName ?? heuristic.personName,
     updateSummary: ai.updateSummary ?? heuristic.updateSummary,
     linkedinUrl: ai.linkedinUrl ?? heuristic.linkedinUrl,
-    confidence: ai.personName || ai.updateSummary ? ai.confidence : heuristic.confidence,
+    instagramHandle: ai.instagramHandle ?? heuristic.instagramHandle,
+    platform,
+    confidence:
+      ai.personName || ai.updateSummary || ai.instagramHandle
+        ? ai.confidence
+        : heuristic.confidence,
   };
 }

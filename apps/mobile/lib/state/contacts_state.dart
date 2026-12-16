@@ -223,6 +223,7 @@ class ContactsState extends ChangeNotifier {
     required String updateType,
     String? personName,
     String? linkedinUrl,
+    String? instagramHandle,
     String? sourceUrl,
   }) async {
     final json = await _client.request(
@@ -234,6 +235,8 @@ class ContactsState extends ChangeNotifier {
         'updateType': updateType,
         if (personName != null && personName.isNotEmpty) 'personName': personName,
         if (linkedinUrl != null && linkedinUrl.isNotEmpty) 'linkedinUrl': linkedinUrl,
+        if (instagramHandle != null && instagramHandle.isNotEmpty)
+          'instagramHandle': instagramHandle,
         if (sourceUrl != null && sourceUrl.isNotEmpty) 'sourceUrl': sourceUrl,
       },
     );

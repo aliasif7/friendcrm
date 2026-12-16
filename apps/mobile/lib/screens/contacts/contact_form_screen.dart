@@ -30,6 +30,8 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
   final _notes = TextEditingController();
   final _email = TextEditingController();
   final _phone = TextEditingController();
+  final _linkedin = TextEditingController();
+  final _instagram = TextEditingController();
   final _customDays = TextEditingController();
 
   String? _channel;
@@ -59,6 +61,8 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
       _notes.text = c.notes ?? '';
       _email.text = c.email ?? '';
       _phone.text = c.phone ?? '';
+      _linkedin.text = c.linkedinUrl ?? '';
+      _instagram.text = c.instagramHandle ?? '';
       _channel = c.preferredChannel;
       _lastContactedAt = c.lastContactedAt;
       _photoData = c.photoData;
@@ -81,6 +85,8 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
     _notes.dispose();
     _email.dispose();
     _phone.dispose();
+    _linkedin.dispose();
+    _instagram.dispose();
     _customDays.dispose();
     super.dispose();
   }
@@ -186,6 +192,10 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
         'notes': _notes.text.trim().isEmpty ? null : _notes.text.trim(),
         'email': _email.text.trim().isEmpty ? null : _email.text.trim(),
         'phone': _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+        'linkedinUrl': _linkedin.text.trim().isEmpty ? null : _linkedin.text.trim(),
+        'instagramHandle': _instagram.text.trim().isEmpty
+            ? null
+            : _instagram.text.trim().replaceFirst(RegExp(r'^@'), ''),
         'preferredChannel': _channel,
         'cadenceDays': _resolveCadence(),
         'lastContactedAt': _lastContactedAt?.toUtc().toIso8601String(),
@@ -332,6 +342,23 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(
                     labelText: 'Phone',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _linkedin,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'LinkedIn profile URL',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _instagram,
+                  decoration: const InputDecoration(
+                    labelText: 'Instagram handle',
+                    prefixText: '@',
+                    hintText: 'For matching Instagram shares',
                   ),
                 ),
                 const SizedBox(height: 12),
