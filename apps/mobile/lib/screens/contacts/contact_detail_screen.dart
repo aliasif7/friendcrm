@@ -15,6 +15,7 @@ import '../../services/sms_launcher.dart';
 import '../../widgets/ember_loader.dart';
 import '../../widgets/glow_avatar.dart';
 import '../../widgets/life_update_sheet.dart';
+import '../../widgets/life_updates_section.dart';
 import '../../widgets/reach_out_chart.dart';
 import '../../widgets/reach_out_text_sheet.dart';
 import '../../widgets/snooze_sheet.dart';
@@ -455,17 +456,17 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                         ],
                       ),
                       const SizedBox(height: 20),
+                      LifeUpdatesSection(
+                        events: _history,
+                        onAdd: _addLifeUpdate,
+                        canAdd: !c.isArchived,
+                      ),
+                      const SizedBox(height: 20),
                       if (!c.isArchived) ...[
                         FilledButton.icon(
                           onPressed: _logReachOut,
                           icon: const Icon(Icons.check_circle_outline),
                           label: const Text('We talked'),
-                        ),
-                        const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                          onPressed: _addLifeUpdate,
-                          icon: const Icon(Icons.auto_awesome_outlined),
-                          label: const Text('Add an update'),
                         ),
                         const SizedBox(height: 8),
                         OutlinedButton(
@@ -485,34 +486,6 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                           style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                         ),
                       ),
-                      if (_history.any((e) => e.isLifeUpdate)) ...[
-                        const SizedBox(height: 16),
-                        Text('Life updates', style: theme.textTheme.titleMedium),
-                        const SizedBox(height: 8),
-                        ..._history.where((e) => e.isLifeUpdate).map(
-                              (e) => Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  leading: Icon(
-                                    Icons.auto_awesome_outlined,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                  title: Text(
-                                    e.note?.trim().isNotEmpty == true
-                                        ? e.note!
-                                        : lifeUpdateTypeLabel(e.updateType ?? 'other'),
-                                  ),
-                                  subtitle: Text(
-                                    [
-                                      lifeUpdateTypeLabel(e.updateType ?? 'other'),
-                                      DateFormat.yMMMd().format(e.contactedAt.toLocal()),
-                                    ].join(' · '),
-                                  ),
-                                ),
-                              ),
-                            ),
-                      ],
                       const SizedBox(height: 16),
                       Text('Hellos and reminders', style: theme.textTheme.titleMedium),
                       const SizedBox(height: 8),

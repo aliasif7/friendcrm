@@ -1,0 +1,233 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../models/contact.dart';
+import '../services/life_update.dart';
+
+/// Contact-view timeline of life updates (manual, LinkedIn, Instagram).
+class LifeUpdatesSection extends StatelessWidget {
+  const LifeUpdatesSection({
+    super.key,
+    required this.events,
+    required this.onAdd,
+    this.canAdd = true,
+  });
+
+  final List<ReachOutEvent> events;
+  final VoidCallback onAdd;
+  final bool canAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final updates = events.where((e) => e.isLifeUpdate).toList()
+      ..sort((a, b) => b.contactedAt.compareTo(a.contactedAt));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text('Updates', style: theme.textTheme.titleMedium),
+            ),
+            if (canAdd)
+              TextButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add'),
+              ),
+          ],
+        ),
+        Text(
+          'News you saved — typed in, or shared from LinkedIn or Instagram.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (updates.isEmpty)
+          _EmptyUpdates(onAdd: canAdd ? onAdd : null)
+        else
+          ...updates.map(
+            (e) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _UpdateTile(event: e),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _EmptyUpdates extends StatelessWidget {
+  const _EmptyUpdates({this.onAdd});
+
+  final VoidCallback? onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'No updates yet',
+            style: theme.textTheme.titleSmall,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Log a status change here, or share a LinkedIn / Instagram post into Ember.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          if (onAdd != null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: onAdd,
+              icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+              label: const Text('Add an update'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _UpdateTile extends StatelessWidget {
+  const _UpdateTile({required this.event});
+
+  final ReachOutEvent event;
+
+  Future<void> _openSource() async {
+    final raw = event.sourceUrl?.trim();
+    if (raw == null || raw.isEmpty) return;
+    final uri = Uri.tryParse(raw);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final source = lifeUpdateSourceFromUrl(event.sourceUrl);
+    final sourceLabel = lifeUpdateSourceLabel(source);
+    final typeLabel = lifeUpdateTypeLabel(event.updateType ?? 'other');
+    final summary = event.note?.trim().isNotEmpty == true
+        ? event.note!.trim()
+        : typeLabel;
+    final date = DateFormat.yMMMd().format(event.contactedAt.toLocal());
+    final hasLink = event.sourceUrl?.trim().isNotEmpty == true;
+
+    final (IconData icon, Color accent) = switch (source) {
+      LifeUpdateSource.linkedin => (
+          Icons.work_outline,
+          theme.colorScheme.tertiary,
+        ),
+      LifeUpdateSource.instagram => (
+          Icons.photo_camera_outlined,
+          theme.colorScheme.secondary,
+        ),
+      LifeUpdateSource.manual => (
+          Icons.edit_note_outlined,
+          theme.colorScheme.primary,
+        ),
+    };
+
+    return Material(
+      color: theme.colorScheme.surfaceContainerLowest,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: hasLink ? _openSource : null,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: theme.colorScheme.outlineVariant),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: accent.withValues(alpha: 0.14),
+                ),
+                child: Icon(icon, size: 22, color: accent),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(summary, style: theme.textTheme.titleSmall),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _SourceBadge(label: sourceLabel, color: accent),
+                        Text(
+                          '$typeLabel · $date',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        if (hasLink)
+                          Icon(
+                            Icons.open_in_new,
+                            size: 14,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SourceBadge extends StatelessWidget {
+  const _SourceBadge({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}

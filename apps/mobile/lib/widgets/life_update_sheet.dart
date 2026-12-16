@@ -116,7 +116,7 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Paste a LinkedIn note or type what changed. Ember will draft a hello.',
+                'Paste a LinkedIn or Instagram note, or type what changed. Ember will draft a hello.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

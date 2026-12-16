@@ -25,6 +25,30 @@ String lifeUpdateTypeLabel(String type) {
   }
 }
 
+/// Where a life update came from — used on the contact view timeline.
+enum LifeUpdateSource { manual, linkedin, instagram }
+
+/// Infer source from the stored [sourceUrl] (LinkedIn / Instagram / typed).
+LifeUpdateSource lifeUpdateSourceFromUrl(String? sourceUrl) {
+  final u = (sourceUrl ?? '').trim().toLowerCase();
+  if (u.contains('linkedin.com')) return LifeUpdateSource.linkedin;
+  if (u.contains('instagram.com') || u.contains('instagr.am')) {
+    return LifeUpdateSource.instagram;
+  }
+  return LifeUpdateSource.manual;
+}
+
+String lifeUpdateSourceLabel(LifeUpdateSource source) {
+  switch (source) {
+    case LifeUpdateSource.linkedin:
+      return 'LinkedIn';
+    case LifeUpdateSource.instagram:
+      return 'Instagram';
+    case LifeUpdateSource.manual:
+      return 'Manual';
+  }
+}
+
 class ParsedLifeUpdate {
   const ParsedLifeUpdate({
     required this.updateType,
