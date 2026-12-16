@@ -66,11 +66,12 @@
 			</array>
 		</dict>
 	</array>
-	<!-- Lets url_launcher open TestFlight for force-update. -->
+	<!-- Lets url_launcher open TestFlight for force-update, and sms: for reach-out texts. -->
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>itms-beta</string>
 		<string>itms-apps</string>
+		<string>sms</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>
