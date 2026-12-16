@@ -124,7 +124,7 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Paste a LinkedIn or Instagram note, or type what changed. Ember will draft a hello.',
+                'Paste a LinkedIn or Instagram note, or type what changed. Saved on their timeline.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -181,7 +181,7 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: canSave ? _save : null,
-                child: const Text('Save and draft a hello'),
+                child: const Text('Save update'),
               ),
             ],
           ),

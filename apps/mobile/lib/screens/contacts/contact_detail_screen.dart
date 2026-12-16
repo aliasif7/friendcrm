@@ -10,14 +10,11 @@ import '../../services/contact_photo_picker.dart';
 import '../../state/contacts_state.dart';
 import '../../theme/warm_copy.dart';
 import '../../theme/warmth.dart';
-import '../../services/life_update.dart';
-import '../../services/sms_launcher.dart';
 import '../../widgets/ember_loader.dart';
 import '../../widgets/glow_avatar.dart';
 import '../../widgets/life_update_sheet.dart';
 import '../../widgets/life_updates_section.dart';
 import '../../widgets/reach_out_chart.dart';
-import '../../widgets/reach_out_text_sheet.dart';
 import '../../widgets/snooze_sheet.dart';
 
 class ContactDetailScreen extends StatefulWidget {
@@ -36,7 +33,6 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
   String? _error;
   bool _pulse = false;
   bool _savingPhoto = false;
-  bool _writingDrafts = false;
   final _photoPicker = ContactPhotoPicker();
 
   @override
@@ -130,111 +126,18 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
         updateType: draft.updateType,
         sourceUrl: draft.sourceUrl,
       );
+      await _reload(quiet: true);
+      if (!mounted) return;
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Update saved on their timeline.')),
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
-      return;
     } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(content: Text('Could not save that update. $e')),
-      );
-      return;
-    }
-    if (!mounted) return;
-
-    // Prefer server AI drafts; fall back to on-device templates if the call fails.
-    // Avoid a fire-and-forget showDialog + pop race (can pop the contact route
-    // and look like a crash on Simulator).
-    var options = buildLifeUpdateTexts(contact, draft.parsed);
-    var source = 'template';
-    setState(() => _writingDrafts = true);
-    try {
-      final drafts = await contacts.fetchMessageDrafts(
-        widget.contactId,
-        summary: draft.summary,
-        updateType: draft.updateType,
-        company: draft.parsed.company,
-        role: draft.parsed.role,
-        years: draft.parsed.years,
-      );
-      if (drafts.options.isNotEmpty) {
-        options = drafts.options;
-        source = drafts.source;
-      }
-    } catch (_) {
-      // Keep local templates.
-    } finally {
-      if (mounted) setState(() => _writingDrafts = false);
-    }
-    if (!mounted) return;
-
-    // Refresh timeline after save so Updates shows the new row.
-    await _reload(quiet: true);
-    if (!mounted) return;
-
-    final result = await showReachOutTextSheet(
-      context,
-      contact: contact,
-      options: options,
-      title: 'Draft a hello for ${contact.name}',
-      subtitle: source == 'ai'
-          ? '${lifeUpdateTypeLabel(draft.updateType)}: ${draft.summary}. AI starters. Tweak, then send.'
-          : '${lifeUpdateTypeLabel(draft.updateType)}: ${draft.summary}. Pick a starter, tweak it, then send.',
-    );
-    if (!mounted) return;
-    if (result.action == ReachOutTextAction.dismissed) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Update saved on their timeline.')),
-      );
-      return;
-    }
-
-    try {
-      await contacts.logReachOut(
-        widget.contactId,
-        note: draft.summary,
-      );
-      await _reload(quiet: true);
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
-      return;
-    } catch (e) {
-      if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text('Update saved, but the hello was not noted. $e')),
-      );
-      return;
-    }
-    if (!mounted) return;
-    setState(() => _pulse = true);
-    Future<void>.delayed(const Duration(milliseconds: 700), () {
-      if (mounted) setState(() => _pulse = false);
-    });
-
-    if (result.action == ReachOutTextAction.sent &&
-        result.smsOutcome == SmsLaunchOutcome.copiedNoPhone) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'Text copied. Update saved, and the hello is noted for ${contact.name}.',
-          ),
-        ),
-      );
-    } else if (result.action == ReachOutTextAction.sent) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'Messages opened. Update saved, and the hello is noted for ${contact.name}.',
-          ),
-        ),
-      );
-    } else {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('Noted. You reached out to ${contact.name}.'),
-        ),
       );
     }
   }
@@ -373,13 +276,11 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
           ? const Center(child: EmberLoader(size: 56))
           : _error != null && c == null
               ? Center(child: Text(_error!))
-              : Stack(
-                  children: [
-                    RefreshIndicator(
-                      onRefresh: () => _reload(),
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                        children: [
+              : RefreshIndicator(
+                  onRefresh: () => _reload(),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                    children: [
                       Center(
                         child: GestureDetector(
                           onTap: _savingPhoto ? null : _pickOrClearPhoto,
@@ -519,21 +420,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                       const SizedBox(height: 8),
                       ReachOutChart(events: _history),
                     ],
-                      ),
-                    ),
-                    if (_writingDrafts)
-                      const Positioned.fill(
-                        child: ColoredBox(
-                          color: Color(0x66000000),
-                          child: Center(
-                            child: EmberLoader(
-                              size: 56,
-                              label: 'Writing drafts…',
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
     );
   }
