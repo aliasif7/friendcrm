@@ -1,5 +1,11 @@
 export type LifeUpdateDraftInput = {
-  updateType: "new_job" | "promotion" | "anniversary" | "birthday" | "other";
+  updateType:
+    | "new_job"
+    | "promotion"
+    | "anniversary"
+    | "birthday"
+    | "travel"
+    | "other";
   summary: string;
   company?: string | null;
   role?: string | null;

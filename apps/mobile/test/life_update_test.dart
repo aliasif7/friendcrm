@@ -73,6 +73,23 @@ void main() {
     expect(options[1].body, contains('Alex'));
   });
 
+  test('parseLifeUpdatePaste detects travel dump as Went to place', () {
+    final parsed = parseLifeUpdatePaste(
+      'photo dump from Bali trip https://www.instagram.com/p/xyz/',
+    );
+    expect(parsed.updateType, 'travel');
+    expect(parsed.summary, 'Went to Bali');
+    expect(parsed.sourceUrl, contains('instagram.com'));
+  });
+
+  test('parseLifeUpdatePaste freeform other keeps the typed moment', () {
+    final parsed = parseLifeUpdatePaste('Adopted a puppy named Mochi');
+    expect(parsed.updateType, 'other');
+    expect(parsed.summary, 'Adopted a puppy named Mochi');
+    expect(lifeUpdateTypeLabel('other'), 'Something else');
+    expect(lifeUpdateTypeLabel('travel'), 'Travel');
+  });
+
   test('lifeUpdateSourceFromUrl tags LinkedIn, Instagram, and manual', () {
     expect(
       lifeUpdateSourceFromUrl('https://www.linkedin.com/posts/abc'),

@@ -124,7 +124,8 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Paste a LinkedIn or Instagram note, or type what changed. Saved on their timeline.',
+                'Career news, a trip, or anything else — the one-line summary is what Ember keeps '
+                '(e.g. Went to Bali).',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

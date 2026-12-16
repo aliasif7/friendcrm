@@ -39,6 +39,13 @@ function updateLabel(update: LifeUpdateDraftInput): string {
       return update.years != null ? `${update.years} years` : "Anniversary";
     case "birthday":
       return "Birthday";
+    case "travel": {
+      const s = update.summary.trim();
+      if (s.toLowerCase().startsWith("went to ") && s.length > 8) {
+        return s.slice(8).trim();
+      }
+      return s.length <= 28 ? s || "Travel" : `${s.slice(0, 27).trim()}…`;
+    }
     default: {
       const s = update.summary.trim();
       return s.length <= 28 ? s || "Your update" : `${s.slice(0, 27).trim()}…`;
@@ -128,12 +135,27 @@ function updateTiedDrafts(
         },
       ];
     }
+    case "travel":
+      return [
+        {
+          id: "travel_saw",
+          label,
+          body: `Hey ${first}! Just saw your trip (${update.summary}). Looks amazing. Would love to hear the highlights.`,
+        },
+        {
+          id: "travel_catchup",
+          label: "Ask about it",
+          body: note
+            ? `Hey ${first}, saw you were traveling (${update.summary}). Still smiling about ${note}. Catch up soon?`
+            : `Hey ${first}, saw you were traveling (${update.summary}). Coffee soon so I can hear about it?`,
+        },
+      ];
     default:
       return [
         {
           id: "other_saw",
           label,
-          body: `Hey ${first}! Just saw your update (${update.summary}). Congrats, would love to hear more.`,
+          body: `Hey ${first}! Just saw your update (${update.summary}). Would love to hear more.`,
         },
         {
           id: "other_catchup",
