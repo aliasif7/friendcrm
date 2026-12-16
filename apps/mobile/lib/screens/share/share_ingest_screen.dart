@@ -8,6 +8,7 @@ import '../../services/api_client.dart';
 import '../../services/life_update.dart';
 import '../../services/share_ingest.dart';
 import '../../state/contacts_state.dart';
+
 /// Confirm a LinkedIn share / screenshot → match friend → save update + profile link.
 class ShareIngestScreen extends StatefulWidget {
   const ShareIngestScreen({super.key, this.initial});
@@ -35,6 +36,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
   bool _saving = false;
   String? _error;
   bool _didAutoRun = false;
+  bool _autoSaveAttempted = false;
 
   @override
   void initState() {
@@ -100,6 +102,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
     setState(() {
       _interpreting = true;
       _error = null;
+      _autoSaveAttempted = false;
     });
     try {
       final result = await context.read<ContactsState>().interpretShare(payload);
@@ -107,19 +110,27 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
       final parsed = parseLifeUpdatePaste(
         result.extract.updateSummary ?? payload.text ?? '',
       );
+      final summary = result.extract.updateSummary?.trim().isNotEmpty == true
+          ? result.extract.updateSummary!
+          : parsed.summary;
       setState(() {
         _extract = result.extract;
         _matches = result.matches;
         _selected = result.matches.isNotEmpty ? result.matches.first.contact : null;
         _personCtrl.text = result.extract.personName ?? '';
-        _summaryCtrl.text =
-            result.extract.updateSummary?.trim().isNotEmpty == true
-                ? result.extract.updateSummary!
-                : parsed.summary;
+        _summaryCtrl.text = summary;
         _linkedinCtrl.text = result.extract.linkedinUrl ?? '';
         _updateType = parsed.updateType;
         _interpreting = false;
       });
+
+      if (result.canAutoSave &&
+          !_autoSaveAttempted &&
+          result.matches.isNotEmpty &&
+          summary.trim().isNotEmpty) {
+        _autoSaveAttempted = true;
+        await _confirm(auto: true);
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -135,7 +146,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
     }
   }
 
-  Future<void> _confirm() async {
+  Future<void> _confirm({bool auto = false}) async {
     final contact = _selected;
     final summary = _summaryCtrl.text.trim();
     if (contact == null) {
@@ -152,25 +163,64 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
     });
     final state = context.read<ContactsState>();
     final linkedin = _linkedinCtrl.text.trim();
+    final source = linkedin.isNotEmpty
+        ? linkedin
+        : (_extract?.linkedinUrl ?? extractSourceUrl(_textCtrl.text));
     try {
-      if (linkedin.isNotEmpty && linkedin != contact.linkedinUrl) {
-        await state.updateContact(contact.id, {'linkedinUrl': linkedin});
-      }
-      await state.addLifeUpdate(
-        contact.id,
+      final result = await state.confirmShare(
+        contactId: contact.id,
         summary: summary,
         updateType: _updateType,
-        sourceUrl: linkedin.isNotEmpty
-            ? linkedin
-            : (_extract?.linkedinUrl ?? extractSourceUrl(_textCtrl.text)),
+        personName: _personCtrl.text.trim().isEmpty
+            ? (_extract?.personName)
+            : _personCtrl.text.trim(),
+        linkedinUrl: linkedin.isEmpty ? null : linkedin,
+        sourceUrl: source,
       );
       if (!mounted) return;
+
+      if (result.duplicate) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Already logged for ${result.contact.name} — skipped a duplicate.',
+            ),
+          ),
+        );
+        context.go('/contacts/${result.contact.id}');
+        return;
+      }
+
+      if (auto) {
+        final eventId = result.reachOut.id;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 6),
+            content: Text('Saved to ${result.contact.name}.'),
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () async {
+                try {
+                  await state.undoShareLifeUpdate(eventId);
+                } catch (_) {
+                  // Best-effort undo; ignore if already gone.
+                }
+              },
+            ),
+          ),
+        );
+        context.go('/contacts/${result.contact.id}');
+        return;
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Saved ${contact.name}\'s update. Drafts are ready on their page.'),
+          content: Text(
+            'Saved ${result.contact.name}\'s update. Drafts are ready on their page.',
+          ),
         ),
       );
-      context.go('/contacts/${contact.id}');
+      context.go('/contacts/${result.contact.id}');
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -347,13 +397,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
                       ),
                     ),
                     title: Text(m.contact.name),
-                    subtitle: Text(
-                      m.reason == 'linkedin_url'
-                          ? 'Matched LinkedIn profile'
-                          : m.reason == 'exact_name'
-                              ? 'Exact name match'
-                              : 'Name looks close',
-                    ),
+                    subtitle: Text(m.reasonLabel),
                     trailing: selected
                         ? Icon(Icons.check_circle, color: theme.colorScheme.primary)
                         : null,
@@ -401,7 +445,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
             ),
             const SizedBox(height: 24),
             FilledButton(
-              onPressed: _saving || _interpreting ? null : _confirm,
+              onPressed: _saving || _interpreting ? null : () => _confirm(),
               child: _saving
                   ? const SizedBox(
                       height: 20,
@@ -412,7 +456,8 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'This logs a life update only. It does not count as a hello.',
+              'This logs a life update only. It does not count as a hello. '
+              'Ember remembers who you confirmed for next time.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

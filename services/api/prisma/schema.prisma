@@ -31,6 +31,7 @@ model User {
   devicePushTokens   DevicePushToken[]
   notificationLogs   NotificationLog[]
   groupNotificationLogs GroupNotificationLog[]
+  shareIdentityMaps  ShareIdentityMap[]
 
   @@map("users")
 }
@@ -96,10 +97,32 @@ model Contact {
   reachOutEvents ReachOutEvent[]
   notificationLogs NotificationLog[]
   groupMemberships ContactGroupMember[]
+  shareIdentityMaps ShareIdentityMap[]
 
   @@index([userId, archivedAt])
   @@index([userId, nextDueAt])
   @@map("contacts")
+}
+
+/// Learned share mappings: LinkedIn URL or extracted name → contact (confirm feedback).
+model ShareIdentityMap {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  contactId String   @map("contact_id") @db.Uuid
+  /// linkedin_url | name_alias
+  kind      String   @db.VarChar(32)
+  /// Normalized key (canonical LinkedIn URL or lowercased name).
+  key       String   @db.VarChar(2000)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, key])
+  @@index([userId, kind])
+  @@index([contactId])
+  @@map("share_identity_maps")
 }
 
 enum ReachOutKind {

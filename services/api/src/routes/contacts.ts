@@ -9,6 +9,7 @@ import { requireAuth, AuthedRequest } from "../middleware/auth";
 import { computeNextDueAt } from "../lib/cadence";
 import { serializeContact, serializeReachOut } from "../services/serialize";
 import { generateLifeUpdateDrafts } from "../services/messageDrafts";
+import { findDuplicateLifeUpdate } from "../services/shareConfirm";
 
 const router = Router();
 router.use(requireAuth);
@@ -422,6 +423,21 @@ router.post(
     if (!existing) throw new AppError(404, "not_found", "Contact not found");
 
     const contactedAt = body.occurredAt ? new Date(body.occurredAt) : new Date();
+    const duplicate = await findDuplicateLifeUpdate({
+      userId,
+      contactId: existing.id,
+      summary: body.summary,
+      sourceUrl: body.sourceUrl,
+      now: contactedAt,
+    });
+    if (duplicate) {
+      return res.json({
+        duplicate: true,
+        reachOut: serializeReachOut(duplicate),
+        contact: serializeContact(existing),
+      });
+    }
+
     const event = await prisma.reachOutEvent.create({
       data: {
         contactId: existing.id,
@@ -435,6 +451,7 @@ router.post(
     });
 
     return res.status(201).json({
+      duplicate: false,
       reachOut: serializeReachOut(event),
       contact: serializeContact(existing),
     });

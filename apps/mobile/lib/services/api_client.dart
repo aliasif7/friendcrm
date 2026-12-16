@@ -42,6 +42,7 @@ class ApiClient {
     Map<String, String>? query,
     bool auth = true,
     bool retryOn401 = true,
+    Duration? requestTimeout,
   }) async {
     final uri = Uri.parse('${ApiConfig.v1}$path').replace(queryParameters: query);
     final headers = <String, String>{
@@ -59,7 +60,7 @@ class ApiClient {
     late final http.Response res;
     try {
       res = await _send(method, uri, headers: headers, body: encoded)
-          .timeout(timeout);
+          .timeout(requestTimeout ?? timeout);
     } on TimeoutException {
       throw ApiException(408, 'timeout', 'Request timed out');
     }
@@ -74,6 +75,7 @@ class ApiClient {
           query: query,
           auth: auth,
           retryOn401: false,
+          requestTimeout: requestTimeout,
         );
       }
     }

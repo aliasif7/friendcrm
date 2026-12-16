@@ -59,16 +59,45 @@ class ShareMatch {
       reason: json['reason'] as String? ?? 'fuzzy_name',
     );
   }
+
+  String get reasonLabel {
+    switch (reason) {
+      case 'linkedin_url':
+        return 'Matched LinkedIn profile';
+      case 'learned_alias':
+        return 'Remembered from a past share';
+      case 'exact_name':
+        return 'Exact name match';
+      case 'nickname_name':
+        return 'Name / nickname match';
+      default:
+        return 'Name looks close';
+    }
+  }
 }
 
 class ShareInterpretResult {
   const ShareInterpretResult({
     required this.extract,
     required this.matches,
+    this.canAutoSave = false,
   });
 
   final ShareExtract extract;
   final List<ShareMatch> matches;
+  final bool canAutoSave;
+}
+
+class ShareConfirmResult {
+  const ShareConfirmResult({
+    required this.reachOut,
+    required this.contact,
+    required this.duplicate,
+  });
+
+  final ReachOutEvent reachOut;
+  final Contact contact;
+  final bool duplicate;
 }
 
 /// Compress a share screenshot for `/v1/share/interpret` (keeps under API 6mb JSON).
