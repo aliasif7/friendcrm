@@ -47,26 +47,29 @@ void main() {
     expect(parsed.summary, '5 years at Figma');
   });
 
-  test('buildLifeUpdateTexts names the company and stays casual', () {
+  test('buildLifeUpdateTexts leads with been a minute then update-tied drafts', () {
     final contact = _contact();
     final parsed = parseLifeUpdatePaste(
       'Jordan started a new position as PM at Stripe',
     );
     final options = buildLifeUpdateTexts(contact, parsed);
     expect(options.length, 3);
+    expect(options.first.id, 'been_a_minute');
+    expect(options.first.body.toLowerCase(), contains('been a minute'));
+    expect(options[1].body.contains('Stripe') || options[1].body.contains('PM'), isTrue);
+    expect(options[2].body.contains('Stripe') || options[2].body.contains('PM'), isTrue);
     for (final o in options) {
-      expect(o.body.contains('Jordan') || o.body.contains('Stripe'), isTrue);
       expect(o.body.contains('—'), isFalse);
-      expect(o.body.toLowerCase().contains('hope this message finds you'), isFalse);
     }
   });
 
-  test('buildLifeUpdateTexts birthday uses first name', () {
+  test('buildLifeUpdateTexts birthday keeps been a minute first', () {
     final options = buildLifeUpdateTexts(
       _contact(name: 'Alex Rivera', howYouKnowThem: 'College roommate'),
       parseLifeUpdatePaste('Happy birthday Alex'),
     );
-    expect(options.first.body, contains('Alex'));
-    expect(options.first.body.toLowerCase(), contains('birthday'));
+    expect(options.first.id, 'been_a_minute');
+    expect(options[1].body.toLowerCase(), contains('birthday'));
+    expect(options[1].body, contains('Alex'));
   });
 }

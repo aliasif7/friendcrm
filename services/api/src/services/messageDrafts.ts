@@ -1,6 +1,7 @@
 import { Contact } from "@prisma/client";
 import { env } from "../lib/env";
 import {
+  mergeWithBeenAMinute,
   personalNoteForPrompt,
   templateLifeUpdateDrafts,
 } from "./messageDraftTemplates";
@@ -15,7 +16,8 @@ export { templateLifeUpdateDrafts };
 
 function buildPrompt(contact: Contact, update: LifeUpdateDraftInput): string {
   const note = personalNoteForPrompt(contact);
-  return `Write exactly 3 short SMS texts the user could send to congratulate or check in with a friend.
+  return `Write exactly 2 short SMS texts about a life update the user just logged for a friend.
+We already add a separate generic "it's been a minute" hello. Do NOT write that.
 
 Friend name: ${contact.name}
 Update type: ${update.updateType}
@@ -28,14 +30,15 @@ How they know them / notes: ${note || "(none)"}
 Rules:
 - Sound like texting a friend: warm, specific, casual
 - 1 to 3 sentences each
-- Name the specific update (role, company, years, birthday)
+- EVERY message MUST clearly reference this update (role, company, years, birthday, or the summary) so it is obvious why this draft exists
+- Label should hint at the update (e.g. "About Stripe", "Birthday", "5 years")
 - Optionally weave in one personal detail from notes when present
 - No corporate tone, no "I hope this message finds you well", no em dashes
+- No generic "been a minute" / "how have you been" only messages
 - End with a light optional hook (question or catch-up), never pressure
-- Each option needs a short label (2-4 words) and the full message body
 
 Return ONLY valid JSON of the form:
-{"options":[{"label":"...","body":"..."},{"label":"...","body":"..."},{"label":"...","body":"..."}]}`;
+{"options":[{"label":"...","body":"..."},{"label":"...","body":"..."}]}`;
 }
 
 function parseModelJson(raw: string): MessageDraftOption[] | null {
@@ -49,13 +52,13 @@ function parseModelJson(raw: string): MessageDraftOption[] | null {
     };
     const options = (parsed.options ?? [])
       .map((o, i) => ({
-        id: `ai_${i + 1}`,
-        label: (o.label ?? `Option ${i + 1}`).trim().slice(0, 40),
+        id: `ai_update_${i + 1}`,
+        label: (o.label ?? `About the update`).trim().slice(0, 40),
         body: (o.body ?? "").trim(),
       }))
       .filter((o) => o.body.length > 0)
-      .slice(0, 3);
-    return options.length >= 2 ? options : null;
+      .slice(0, 2);
+    return options.length >= 1 ? options : null;
   } catch {
     return null;
   }
@@ -182,7 +185,12 @@ export async function generateLifeUpdateDrafts(
       (await draftWithOpenAI(contact, update)) ??
       (await draftWithAnthropic(contact, update)) ??
       (await draftWithGemini(contact, update));
-    if (ai) return { options: ai, source: "ai" };
+    if (ai) {
+      return {
+        options: mergeWithBeenAMinute(contact, update, ai),
+        source: "ai",
+      };
+    }
   } catch (err) {
     console.warn("AI draft generation error", err);
   }

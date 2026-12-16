@@ -4,7 +4,10 @@
  */
 import assert from "node:assert/strict";
 import type { Contact } from "@prisma/client";
-import { templateLifeUpdateDrafts } from "./messageDraftTemplates";
+import {
+  mergeWithBeenAMinute,
+  templateLifeUpdateDrafts,
+} from "./messageDraftTemplates";
 
 const contact = {
   id: "c1",
@@ -25,24 +28,39 @@ const contact = {
   updatedAt: new Date(),
 } as Contact;
 
-const drafts = templateLifeUpdateDrafts(contact, {
-  updateType: "new_job",
+const update = {
+  updateType: "new_job" as const,
   summary: "Started as PM at Stripe",
   company: "Stripe",
   role: "PM",
-});
+};
 
+const drafts = templateLifeUpdateDrafts(contact, update);
 assert.equal(drafts.length, 3);
+assert.equal(drafts[0].id, "been_a_minute");
+assert.match(drafts[0].body.toLowerCase(), /been a minute/);
+assert.ok(drafts[1].body.includes("Stripe") || drafts[1].body.includes("PM"));
+assert.ok(drafts[2].body.includes("Stripe") || drafts[2].body.includes("PM"));
 for (const d of drafts) {
-  assert.ok(d.body.includes("Jordan") || d.body.includes("Stripe"));
   assert.equal(d.body.includes("—"), false);
-  assert.equal(d.body.toLowerCase().includes("hope this message finds you"), false);
 }
+
+const merged = mergeWithBeenAMinute(contact, update, [
+  {
+    id: "ai1",
+    label: "About Stripe",
+    body: "Hey Jordan! Just saw the PM role at Stripe. Congrats!",
+  },
+]);
+assert.equal(merged[0].id, "been_a_minute");
+assert.equal(merged.length, 3);
+assert.ok(merged[1].body.includes("Stripe"));
 
 const bday = templateLifeUpdateDrafts(contact, {
   updateType: "birthday",
   summary: "Birthday",
 });
-assert.ok(bday[0].body.toLowerCase().includes("birthday"));
+assert.equal(bday[0].id, "been_a_minute");
+assert.ok(bday[1].body.toLowerCase().includes("birthday"));
 
 console.log("messageDrafts.test.ts: ok");

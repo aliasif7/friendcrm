@@ -177,7 +177,33 @@ String _clip(String value, int max) {
   return '${cleaned.substring(0, max - 1).trimRight()}…';
 }
 
-/// Three short, warm starters tailored to a life update.
+ReachOutTextOption beenAMinuteDraft(Contact contact) {
+  final first = firstNameOf(contact.name);
+  return ReachOutTextOption(
+    id: 'been_a_minute',
+    label: 'Been a minute',
+    body: 'Hey $first, it\'s been a minute. How have you been?',
+  );
+}
+
+String _updateLabel(ParsedLifeUpdate update) {
+  switch (update.updateType) {
+    case 'new_job':
+      return update.company != null ? 'About ${update.company}' : 'New job';
+    case 'promotion':
+      return update.role != null ? 'About ${update.role}' : 'Promotion';
+    case 'anniversary':
+      return update.years != null ? '${update.years} years' : 'Anniversary';
+    case 'birthday':
+      return 'Birthday';
+    default:
+      final s = update.summary.trim();
+      if (s.isEmpty) return 'Your update';
+      return s.length <= 28 ? s : '${s.substring(0, 27).trimRight()}…';
+  }
+}
+
+/// Always: (1) been-a-minute default, then (2–3) drafts that name the life update.
 List<ReachOutTextOption> buildLifeUpdateTexts(
   Contact contact,
   ParsedLifeUpdate update,
@@ -187,118 +213,97 @@ List<ReachOutTextOption> buildLifeUpdateTexts(
   final company = update.company;
   final role = update.role;
   final years = update.years;
+  final label = _updateLabel(update);
 
+  final List<ReachOutTextOption> tied;
   switch (update.updateType) {
     case 'birthday':
-      return [
+      tied = [
         ReachOutTextOption(
           id: 'bday_warm',
-          label: 'Birthday',
+          label: label,
           body: note == null
               ? 'Happy birthday $first! Hope you\'re doing something fun today. We\'re overdue for a catch-up.'
               : 'Happy birthday $first! Hope you\'re doing something fun today. Miss our $note energy.',
         ),
         ReachOutTextOption(
           id: 'bday_short',
-          label: 'Short hello',
+          label: 'Birthday hello',
           body: 'Happy birthday $first! Hope it\'s a great one.',
-        ),
-        ReachOutTextOption(
-          id: 'bday_catchup',
-          label: 'Catch up',
-          body: 'Happy birthday $first! Would love to catch up soon if you\'re free.',
         ),
       ];
     case 'anniversary':
       final yearsBit = years == null ? 'the anniversary' : '$years years';
       final atBit = company == null ? '' : ' at $company';
-      return [
+      tied = [
         ReachOutTextOption(
           id: 'anniv_congrats',
-          label: 'Congrats',
+          label: label,
           body:
-              'Hey $first, $yearsBit$atBit, that\'s awesome. Hope you\'re still loving it. What\'s been the best part lately?',
-        ),
-        ReachOutTextOption(
-          id: 'anniv_short',
-          label: 'Short hello',
-          body: 'Congrats on $yearsBit$atBit, $first! Really cool to see.',
+              'Hey $first, saw you\'re celebrating $yearsBit$atBit. That\'s awesome. What\'s been the best part lately?',
         ),
         ReachOutTextOption(
           id: 'anniv_catchup',
-          label: 'Catch up',
+          label: 'Anniversary catch-up',
           body: note == null
-              ? 'Hey $first, saw the work anniversary news. Coffee soon to celebrate?'
-              : 'Hey $first, saw the work anniversary news. Still think about $note. Coffee soon?',
+              ? 'Hey $first, congrats on $yearsBit$atBit. Coffee soon to celebrate?'
+              : 'Hey $first, congrats on $yearsBit$atBit. Still think about $note. Coffee soon to celebrate?',
         ),
       ];
     case 'promotion':
       final roleBit = role ?? 'the new role';
       final atBit = company == null ? '' : ' at $company';
-      return [
+      tied = [
         ReachOutTextOption(
           id: 'promo_congrats',
-          label: 'Congrats',
+          label: label,
           body: note == null
-              ? 'Hey $first, congrats on $roleBit$atBit! Well deserved. Coffee soon?'
-              : 'Hey $first, congrats on $roleBit$atBit! Well deserved. You were great at $note. Coffee soon?',
-        ),
-        ReachOutTextOption(
-          id: 'promo_short',
-          label: 'Short hello',
-          body: 'Congrats on $roleBit$atBit, $first! So happy for you.',
+              ? 'Hey $first, just saw the news about $roleBit$atBit. Congrats, well deserved. Coffee soon?'
+              : 'Hey $first, just saw the news about $roleBit$atBit. Congrats, well deserved. You were great at $note. Coffee soon?',
         ),
         ReachOutTextOption(
           id: 'promo_proud',
           label: 'Proud of you',
-          body: 'Just saw the news, $first. Congrats on $roleBit$atBit. Proud of you.',
+          body: 'Just saw you\'re $roleBit$atBit now, $first. Congrats. Proud of you.',
         ),
       ];
     case 'new_job':
       final roleBit = role;
       final atBit = company ?? 'the new gig';
       final detail = roleBit == null ? atBit : '$roleBit at $atBit';
-      return [
+      tied = [
         ReachOutTextOption(
           id: 'job_congrats',
-          label: 'Congrats',
+          label: label,
           body: note == null
               ? 'Hey $first! Just saw you\'re at $detail now, huge congrats. Would love to hear how it\'s going.'
               : 'Hey $first! Just saw you\'re at $detail now, huge congrats. Still into $note? Would love to hear how it\'s going.',
         ),
         ReachOutTextOption(
-          id: 'job_short',
-          label: 'Short hello',
-          body: 'Congrats on the new role at $atBit, $first! Exciting news.',
-        ),
-        ReachOutTextOption(
           id: 'job_catchup',
-          label: 'Catch up',
+          label: 'Ask about it',
           body: 'Hey $first, saw the $detail news. Want to catch up soon and tell me about it?',
         ),
       ];
     default:
       final snippet = update.summary;
-      return [
+      tied = [
         ReachOutTextOption(
           id: 'other_saw',
-          label: 'Saw the news',
-          body: 'Hey $first! Just saw: $snippet. Congrats, would love to hear more.',
-        ),
-        ReachOutTextOption(
-          id: 'other_short',
-          label: 'Short hello',
-          body: 'Hey $first, saw your update. Congrats!',
+          label: label,
+          body: 'Hey $first! Just saw your update ($snippet). Congrats, would love to hear more.',
         ),
         ReachOutTextOption(
           id: 'other_catchup',
-          label: 'Catch up',
+          label: 'Ask about it',
           body: note == null
-              ? 'Hey $first, saw your latest update. Free to catch up soon?'
-              : 'Hey $first, saw your latest update. Still smiling about $note. Catch up soon?',
+              ? 'Hey $first, saw this: $snippet. Free to catch up soon?'
+              : 'Hey $first, saw this: $snippet. Still smiling about $note. Catch up soon?',
         ),
       ];
   }
+
+  return [beenAMinuteDraft(contact), ...tied].take(3).toList(growable: false);
 }
 
 String? _personalNote(Contact contact) {
