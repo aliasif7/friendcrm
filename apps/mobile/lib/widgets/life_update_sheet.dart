@@ -56,13 +56,20 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
 
   void _syncFromPaste() {
     final next = parseLifeUpdatePaste(_paste.text);
+    final summary = next.summary;
+    final shouldFillSummary = _summaryIsAuto;
     setState(() {
       _parsed = next;
       _type = next.updateType;
-      if (_summaryIsAuto) {
-        _summary.text = next.summary;
-      }
     });
+    // Avoid mutating another TextEditingController inside setState / a
+    // sibling controller listener (can assert / crash on iOS Simulator).
+    if (shouldFillSummary && _summary.text != summary) {
+      _summary.value = TextEditingValue(
+        text: summary,
+        selection: TextSelection.collapsed(offset: summary.length),
+      );
+    }
   }
 
   @override
@@ -76,6 +83,7 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
   void _save() {
     final summary = _summary.text.trim();
     if (summary.isEmpty) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     final source = _parsed.sourceUrl ?? extractSourceUrl(_paste.text);
     Navigator.of(context).pop(
       LifeUpdateDraft(
