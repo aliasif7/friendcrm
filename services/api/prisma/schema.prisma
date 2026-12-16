@@ -103,6 +103,8 @@ model Contact {
 enum ReachOutKind {
   reach_out
   snooze
+  /// Manual (or later inbox) life event: new job, promo, anniversary, birthday.
+  life_update
 }
 
 /// Named circle of people with its own message cadence (e.g. college friends).
@@ -144,12 +146,16 @@ model ReachOutEvent {
   id          String       @id @default(uuid()) @db.Uuid
   contactId   String       @map("contact_id") @db.Uuid
   userId      String       @map("user_id") @db.Uuid
-  /// reach_out = messaged; snooze = deferred nudge (does not count as a hello).
+  /// reach_out = messaged; snooze = deferred nudge; life_update = career/life news.
   kind        ReachOutKind @default(reach_out)
   contactedAt DateTime     @default(now()) @map("contacted_at")
   note        String?      @db.VarChar(500)
   /// Set when kind = snooze (1 | 3 | 7).
   snoozeDays  Int?         @map("snooze_days")
+  /// Set when kind = life_update: new_job | promotion | anniversary | birthday | other.
+  updateType  String?      @map("update_type")
+  /// Optional LinkedIn (or other) link for the update.
+  sourceUrl   String?      @map("source_url") @db.VarChar(2000)
   createdAt   DateTime     @default(now()) @map("created_at")
 
   contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)

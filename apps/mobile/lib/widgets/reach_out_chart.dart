@@ -82,7 +82,10 @@ class _ReachOutChartState extends State<ReachOutChart>
   }
 
   List<_ChartPoint> _buildPoints() {
-    final sorted = [...widget.events]
+    // Life updates live in their own list on the contact page; chart is hellos + defers.
+    final sorted = widget.events
+        .where((e) => e.isReachOut || e.isSnooze)
+        .toList()
       ..sort((a, b) => a.contactedAt.compareTo(b.contactedAt));
     final points = <_ChartPoint>[];
     var hellos = 0;

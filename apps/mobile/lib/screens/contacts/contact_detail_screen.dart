@@ -10,9 +10,13 @@ import '../../services/contact_photo_picker.dart';
 import '../../state/contacts_state.dart';
 import '../../theme/warm_copy.dart';
 import '../../theme/warmth.dart';
+import '../../services/life_update.dart';
+import '../../services/sms_launcher.dart';
 import '../../widgets/ember_loader.dart';
 import '../../widgets/glow_avatar.dart';
+import '../../widgets/life_update_sheet.dart';
 import '../../widgets/reach_out_chart.dart';
+import '../../widgets/reach_out_text_sheet.dart';
 import '../../widgets/snooze_sheet.dart';
 
 class ContactDetailScreen extends StatefulWidget {
@@ -94,8 +98,114 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
       await _reload();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Okay — I\'ll nudge you ${snoozeLabel(days)}.')),
+        SnackBar(content: Text('Okay. I\'ll nudge you ${snoozeLabel(days)}.')),
       );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _addLifeUpdate() async {
+    final contact = _contact;
+    if (contact == null) return;
+    final draft = await showLifeUpdateSheet(context, contact: contact);
+    if (draft == null || !mounted) return;
+
+    final contacts = context.read<ContactsState>();
+    try {
+      await contacts.addLifeUpdate(
+        widget.contactId,
+        summary: draft.summary,
+        updateType: draft.updateType,
+        sourceUrl: draft.sourceUrl,
+      );
+      await _reload();
+      if (!mounted) return;
+
+      // Prefer server AI drafts; fall back to on-device templates if the call fails.
+      var options = buildLifeUpdateTexts(contact, draft.parsed);
+      var source = 'template';
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => const PopScope(
+          canPop: false,
+          child: Center(child: EmberLoader(size: 56, label: 'Writing drafts…')),
+        ),
+      );
+      try {
+        final drafts = await contacts.fetchMessageDrafts(
+          widget.contactId,
+          summary: draft.summary,
+          updateType: draft.updateType,
+          company: draft.parsed.company,
+          role: draft.parsed.role,
+          years: draft.parsed.years,
+        );
+        if (drafts.options.isNotEmpty) {
+          options = drafts.options;
+          source = drafts.source;
+        }
+      } catch (_) {
+        // Keep local templates.
+      }
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+      if (!mounted) return;
+
+      final result = await showReachOutTextSheet(
+        context,
+        contact: contact,
+        options: options,
+        title: 'Draft a hello for ${contact.name}',
+        subtitle: source == 'ai'
+            ? '${lifeUpdateTypeLabel(draft.updateType)}: ${draft.summary}. AI starters. Tweak, then send.'
+            : '${lifeUpdateTypeLabel(draft.updateType)}: ${draft.summary}. Pick a starter, tweak it, then send.',
+      );
+      if (!mounted) return;
+      if (result.action == ReachOutTextAction.dismissed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Update saved on their timeline.')),
+        );
+        return;
+      }
+
+      await contacts.logReachOut(
+        widget.contactId,
+        note: draft.summary,
+      );
+      await _reload();
+      if (!mounted) return;
+      setState(() => _pulse = true);
+      Future<void>.delayed(const Duration(milliseconds: 700), () {
+        if (mounted) setState(() => _pulse = false);
+      });
+
+      final messenger = ScaffoldMessenger.of(context);
+      if (result.action == ReachOutTextAction.sent &&
+          result.smsOutcome == SmsLaunchOutcome.copiedNoPhone) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Text copied. Update saved, and the hello is noted for ${contact.name}.',
+            ),
+          ),
+        );
+      } else if (result.action == ReachOutTextAction.sent) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Messages opened. Update saved, and the hello is noted for ${contact.name}.',
+            ),
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('Noted. You reached out to ${contact.name}.'),
+          ),
+        );
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
@@ -349,6 +459,12 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                           label: const Text('We talked'),
                         ),
                         const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: _addLifeUpdate,
+                          icon: const Icon(Icons.auto_awesome_outlined),
+                          label: const Text('Add an update'),
+                        ),
+                        const SizedBox(height: 8),
                         OutlinedButton(
                           onPressed: c.cadenceDays == null ? null : _snooze,
                           child: const Text('Remind me later'),
@@ -366,6 +482,34 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                           style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                         ),
                       ),
+                      if (_history.any((e) => e.isLifeUpdate)) ...[
+                        const SizedBox(height: 16),
+                        Text('Life updates', style: theme.textTheme.titleMedium),
+                        const SizedBox(height: 8),
+                        ..._history.where((e) => e.isLifeUpdate).map(
+                              (e) => Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: Icon(
+                                    Icons.auto_awesome_outlined,
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                  title: Text(
+                                    e.note?.trim().isNotEmpty == true
+                                        ? e.note!
+                                        : lifeUpdateTypeLabel(e.updateType ?? 'other'),
+                                  ),
+                                  subtitle: Text(
+                                    [
+                                      lifeUpdateTypeLabel(e.updateType ?? 'other'),
+                                      DateFormat.yMMMd().format(e.contactedAt.toLocal()),
+                                    ].join(' · '),
+                                  ),
+                                ),
+                              ),
+                            ),
+                      ],
                       const SizedBox(height: 16),
                       Text('Hellos and reminders', style: theme.textTheme.titleMedium),
                       const SizedBox(height: 8),

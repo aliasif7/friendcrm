@@ -74,7 +74,7 @@ class Contact {
   }
 }
 
-/// Timeline event: a hello ([isReachOut]) or a defer/snooze ([isSnooze]).
+/// Timeline event: hello ([isReachOut]), defer ([isSnooze]), or life news ([isLifeUpdate]).
 class ReachOutEvent {
   ReachOutEvent({
     required this.id,
@@ -83,18 +83,24 @@ class ReachOutEvent {
     required this.contactedAt,
     this.note,
     this.snoozeDays,
+    this.updateType,
+    this.sourceUrl,
   });
 
   final String id;
   final String contactId;
-  /// `reach_out` | `snooze` (unknown values treated as reach_out for older clients).
+  /// `reach_out` | `snooze` | `life_update`
   final String kind;
   final DateTime contactedAt;
   final String? note;
   final int? snoozeDays;
+  /// For life_update: new_job | promotion | anniversary | birthday | other.
+  final String? updateType;
+  final String? sourceUrl;
 
-  bool get isReachOut => kind != 'snooze';
+  bool get isReachOut => kind == 'reach_out';
   bool get isSnooze => kind == 'snooze';
+  bool get isLifeUpdate => kind == 'life_update';
 
   factory ReachOutEvent.fromJson(Map<String, dynamic> json) {
     return ReachOutEvent(
@@ -104,6 +110,8 @@ class ReachOutEvent {
       contactedAt: DateTime.parse(json['contactedAt'] as String),
       note: json['note'] as String?,
       snoozeDays: json['snoozeDays'] as int?,
+      updateType: json['updateType'] as String?,
+      sourceUrl: json['sourceUrl'] as String?,
     );
   }
 }
