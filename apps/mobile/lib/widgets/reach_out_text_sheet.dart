@@ -33,6 +33,8 @@ Future<ReachOutTextResult> showReachOutTextSheet(
   BuildContext context, {
   required Contact contact,
   List<ReachOutTextOption>? options,
+  String? title,
+  String? subtitle,
   Future<SmsLaunchResult> Function({
     required String? phone,
     required String body,
@@ -47,6 +49,8 @@ Future<ReachOutTextResult> showReachOutTextSheet(
       return _ReachOutTextSheet(
         contact: contact,
         options: texts,
+        title: title,
+        subtitle: subtitle,
         sendSms: sendSms ??
             ({required phone, required body}) => openSmsComposer(
                   phone: phone,
@@ -64,10 +68,14 @@ class _ReachOutTextSheet extends StatefulWidget {
     required this.contact,
     required this.options,
     required this.sendSms,
+    this.title,
+    this.subtitle,
   });
 
   final Contact contact;
   final List<ReachOutTextOption> options;
+  final String? title;
+  final String? subtitle;
   final Future<SmsLaunchResult> Function({
     required String? phone,
     required String body,
@@ -148,6 +156,9 @@ class _ReachOutTextSheetState extends State<_ReachOutTextSheet> {
     final name = widget.contact.name;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final cta = _hasPhone ? 'Open Messages' : 'Copy text';
+    final heading = widget.title ?? 'Say hi to $name';
+    final support = widget.subtitle ??
+        'Pick a starter, tweak it if you want, then send from Messages.';
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
@@ -159,12 +170,12 @@ class _ReachOutTextSheetState extends State<_ReachOutTextSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Say hi to $name',
+                heading,
                 style: theme.textTheme.titleMedium,
               ),
               const SizedBox(height: 4),
               Text(
-                'Pick a starter, tweak it if you want, then send from Messages.',
+                support,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

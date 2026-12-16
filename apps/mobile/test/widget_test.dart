@@ -7,7 +7,7 @@ import 'package:friend_crm/theme/warm_copy.dart';
 import 'package:friend_crm/theme/warmth.dart';
 
 void main() {
-  test('ReachOutEvent distinguishes snooze from hello', () {
+  test('ReachOutEvent distinguishes snooze, hello, and life update', () {
     final hello = ReachOutEvent.fromJson({
       'id': '00000000-0000-0000-0000-000000000011',
       'contactId': '00000000-0000-0000-0000-000000000001',
@@ -17,6 +17,7 @@ void main() {
     });
     expect(hello.isReachOut, isTrue);
     expect(hello.isSnooze, isFalse);
+    expect(hello.isLifeUpdate, isFalse);
 
     final defer = ReachOutEvent.fromJson({
       'id': '00000000-0000-0000-0000-000000000012',
@@ -28,6 +29,20 @@ void main() {
     expect(defer.isSnooze, isTrue);
     expect(defer.isReachOut, isFalse);
     expect(defer.snoozeDays, 3);
+
+    final life = ReachOutEvent.fromJson({
+      'id': '00000000-0000-0000-0000-000000000014',
+      'contactId': '00000000-0000-0000-0000-000000000001',
+      'kind': 'life_update',
+      'contactedAt': '2026-12-10T00:00:00.000Z',
+      'note': 'Started as PM at Stripe',
+      'updateType': 'new_job',
+      'sourceUrl': 'https://linkedin.com/in/jordan',
+    });
+    expect(life.isLifeUpdate, isTrue);
+    expect(life.isReachOut, isFalse);
+    expect(life.isSnooze, isFalse);
+    expect(life.updateType, 'new_job');
 
     final legacy = ReachOutEvent.fromJson({
       'id': '00000000-0000-0000-0000-000000000013',

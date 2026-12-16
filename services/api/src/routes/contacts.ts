@@ -333,6 +333,56 @@ router.get(
   }),
 );
 
+const lifeUpdateTypeEnum = z.enum([
+  "new_job",
+  "promotion",
+  "anniversary",
+  "birthday",
+  "other",
+]);
+
+/**
+ * Manual life update (LinkedIn Phase 1).
+ * Logs kind=life_update on the timeline. Does not count as a hello or change cadence.
+ */
+router.post(
+  "/:id/life-updates",
+  asyncHandler(async (req, res) => {
+    const userId = (req as AuthedRequest).userId;
+    const body = z
+      .object({
+        summary: z.string().trim().min(1).max(500),
+        updateType: lifeUpdateTypeEnum.default("other"),
+        sourceUrl: z.string().trim().max(2000).optional().nullable(),
+        occurredAt: z.string().datetime().optional(),
+      })
+      .parse(req.body ?? {});
+
+    const existing = await prisma.contact.findFirst({
+      where: { id: paramId(req), userId },
+    });
+    if (!existing) throw new AppError(404, "not_found", "Contact not found");
+
+    const contactedAt = body.occurredAt ? new Date(body.occurredAt) : new Date();
+    const event = await prisma.reachOutEvent.create({
+      data: {
+        contactId: existing.id,
+        userId,
+        kind: "life_update",
+        contactedAt,
+        note: body.summary,
+        updateType: body.updateType,
+        sourceUrl: body.sourceUrl ?? null,
+      },
+    });
+
+    return res.status(201).json({
+      reachOut: serializeReachOut(event),
+      contact: serializeContact(existing),
+    });
+  }),
+);
+
 /**
  * Defer the next nudge (PRD §8.4).
  * Advances nextDueAt only — never lastContactedAt.

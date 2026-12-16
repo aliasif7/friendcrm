@@ -192,6 +192,25 @@ class ContactsState extends ChangeNotifier {
     return contact;
   }
 
+  /// Manual life update (does not count as a hello / change cadence).
+  Future<ReachOutEvent> addLifeUpdate(
+    String id, {
+    required String summary,
+    required String updateType,
+    String? sourceUrl,
+  }) async {
+    final json = await _client.request(
+      'POST',
+      '/contacts/$id/life-updates',
+      body: {
+        'summary': summary,
+        'updateType': updateType,
+        if (sourceUrl != null && sourceUrl.isNotEmpty) 'sourceUrl': sourceUrl,
+      },
+    );
+    return ReachOutEvent.fromJson(json['reachOut'] as Map<String, dynamic>);
+  }
+
   Future<Contact> snooze(String id, int days) async {
     final json = await _client.request(
       'POST',

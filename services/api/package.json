@@ -21,7 +21,8 @@
     "test:daily-reminder": "tsx src/lib/dailyReminder.test.ts",
     "test:push-credentials": "tsx src/services/pushCredentials.test.ts",
     "test:test-reminder": "tsx src/temporary/testReminder.test.ts",
-    "test:app-version": "tsx src/lib/appVersion.test.ts"
+    "test:app-version": "tsx src/lib/appVersion.test.ts",
+    "test:life-update": "tsx src/lib/lifeUpdate.test.ts"
   },
   "engines": {
     "node": ">=20"

@@ -84,6 +84,8 @@ export function serializeReachOut(event: ReachOutEvent) {
     contactedAt: event.contactedAt.toISOString(),
     note: event.note,
     snoozeDays: event.snoozeDays ?? null,
+    updateType: event.updateType ?? null,
+    sourceUrl: event.sourceUrl ?? null,
     createdAt: event.createdAt.toISOString(),
   };
 }
