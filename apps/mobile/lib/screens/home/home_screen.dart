@@ -8,10 +8,12 @@ import '../../services/api_client.dart';
 import '../../state/contacts_state.dart';
 import '../../theme/ember_theme.dart';
 import '../../theme/warm_copy.dart';
+import '../../services/sms_launcher.dart';
 import '../../widgets/contact_tile.dart';
 import '../../widgets/ember_loader.dart';
 import '../../widgets/ember_mark.dart';
 import '../../widgets/group_tile.dart';
+import '../../widgets/reach_out_text_sheet.dart';
 import '../../widgets/snooze_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -31,13 +33,35 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _quickReachedOut(Contact contact) async {
+    final result = await showReachOutTextSheet(context, contact: contact);
+    if (!mounted) return;
+    if (result.action == ReachOutTextAction.dismissed) return;
+
     final contacts = context.read<ContactsState>();
     try {
       await contacts.logReachOut(contact.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Noted — you reached out to ${contact.name}.')),
-      );
+      final messenger = ScaffoldMessenger.of(context);
+      if (result.action == ReachOutTextAction.sent &&
+          result.smsOutcome == SmsLaunchOutcome.copiedNoPhone) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Text copied. Add a phone for ${contact.name} anytime, or paste it into Messages.',
+            ),
+          ),
+        );
+      } else if (result.action == ReachOutTextAction.sent) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('Messages opened for ${contact.name}. Noted that hello.'),
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Noted. You reached out to ${contact.name}.')),
+        );
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));

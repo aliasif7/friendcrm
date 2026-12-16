@@ -21,7 +21,7 @@ class ContactTile extends StatelessWidget {
   final String? trailingLabel;
   final bool pulse;
 
-  /// One-tap log reach-out (Home). When set, shows a check action.
+  /// One-tap say-hi sheet (Home). When set, shows a text action.
   final VoidCallback? onReachedOut;
 
   /// One-tap open defer picker (Home). When set, shows a later action.
@@ -81,9 +81,9 @@ class ContactTile extends StatelessWidget {
               if (showQuick) ...[
                 if (onReachedOut != null)
                   IconButton(
-                    tooltip: 'Reached out',
+                    tooltip: 'Say hi',
                     onPressed: onReachedOut,
-                    icon: const Icon(Icons.check_circle_outline),
+                    icon: const Icon(Icons.sms_outlined),
                   ),
                 if (onSnooze != null)
                   IconButton(

@@ -23,7 +23,8 @@ dependencies:
   image: ^4.13.1
   flutter_native_contact_picker: 0.0.11
   package_info_plus: ^9.0.1
-  url_launcher: ^6.3.3
+  # 6.3.3 needs Dart ^3.11; keep 6.3.2+ for Flutter 3.38 / Dart 3.10 CI and local.
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:
