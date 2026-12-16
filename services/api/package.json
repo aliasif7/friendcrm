@@ -23,7 +23,8 @@
     "test:test-reminder": "tsx src/temporary/testReminder.test.ts",
     "test:app-version": "tsx src/lib/appVersion.test.ts",
     "test:life-update": "tsx src/lib/lifeUpdate.test.ts",
-    "test:message-drafts": "tsx src/services/messageDrafts.test.ts"
+    "test:message-drafts": "tsx src/services/messageDrafts.test.ts",
+    "test:share-interpret": "tsx src/services/shareInterpret.test.ts"
   },
   "engines": {
     "node": ">=20"

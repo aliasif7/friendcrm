@@ -25,6 +25,9 @@ dependencies:
   package_info_plus: ^9.0.1
   # 6.3.3 needs Dart ^3.11; keep 6.3.2+ for Flutter 3.38 / Dart 3.10 CI and local.
   url_launcher: ^6.3.2
+  # System Share sheet → Ember (Android + iOS Share Extension).
+  share_handler: ^0.0.25
+  app_links: ^6.4.0
 
 dev_dependencies:
   flutter_test:

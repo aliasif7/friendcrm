@@ -55,6 +55,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>AppGroupId</key>
+	<string>$(CUSTOM_GROUP_ID)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -63,6 +65,14 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>friendcrm</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>ShareMedia-$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 			</array>
 		</dict>
 	</array>
@@ -80,7 +90,7 @@
 	<key>NSContactsUsageDescription</key>
 	<string>Ember opens your phone book so you can choose friends to keep close. Nothing is added until you pick people.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Ember uses your photo library so you can set a picture for someone you want to keep close.</string>
+	<string>Ember uses your photo library so you can set a picture for someone you want to keep close, or bring in a LinkedIn screenshot.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Ember uses the camera so you can take a picture for someone you want to keep close.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

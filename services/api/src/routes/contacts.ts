@@ -9,6 +9,7 @@ import { requireAuth, AuthedRequest } from "../middleware/auth";
 import { computeNextDueAt } from "../lib/cadence";
 import { serializeContact, serializeReachOut } from "../services/serialize";
 import { generateLifeUpdateDrafts } from "../services/messageDrafts";
+import { findDuplicateLifeUpdate } from "../services/shareConfirm";
 
 const router = Router();
 router.use(requireAuth);
@@ -40,6 +41,13 @@ const contactBodySchema = z.object({
   notes: z.string().max(10_000).nullable().optional(),
   email: z.string().email().max(320).nullable().optional().or(z.literal("")),
   phone: z.string().max(40).nullable().optional(),
+  linkedinUrl: z
+    .string()
+    .url()
+    .max(2000)
+    .nullable()
+    .optional()
+    .or(z.literal("")),
   preferredChannel: channelEnum.nullable().optional(),
   cadenceDays: z.number().int().min(1).max(365).nullable().optional(),
   lastContactedAt: z.string().datetime().nullable().optional(),
@@ -128,6 +136,10 @@ router.post(
         notes: body.notes ?? null,
         email: normalizeEmail(body.email) ?? null,
         phone: body.phone ?? null,
+        linkedinUrl:
+          body.linkedinUrl === undefined || body.linkedinUrl === ""
+            ? null
+            : body.linkedinUrl,
         preferredChannel: body.preferredChannel ?? null,
         cadenceDays,
         lastContactedAt,
@@ -195,6 +207,14 @@ router.patch(
         ...(body.notes !== undefined ? { notes: body.notes } : {}),
         ...(body.email !== undefined ? { email: normalizeEmail(body.email) ?? null } : {}),
         ...(body.phone !== undefined ? { phone: body.phone } : {}),
+        ...(body.linkedinUrl !== undefined
+          ? {
+              linkedinUrl:
+                body.linkedinUrl === "" || body.linkedinUrl === null
+                  ? null
+                  : body.linkedinUrl,
+            }
+          : {}),
         ...(body.preferredChannel !== undefined
           ? { preferredChannel: body.preferredChannel }
           : {}),
@@ -403,6 +423,21 @@ router.post(
     if (!existing) throw new AppError(404, "not_found", "Contact not found");
 
     const contactedAt = body.occurredAt ? new Date(body.occurredAt) : new Date();
+    const duplicate = await findDuplicateLifeUpdate({
+      userId,
+      contactId: existing.id,
+      summary: body.summary,
+      sourceUrl: body.sourceUrl,
+      now: contactedAt,
+    });
+    if (duplicate) {
+      return res.json({
+        duplicate: true,
+        reachOut: serializeReachOut(duplicate),
+        contact: serializeContact(existing),
+      });
+    }
+
     const event = await prisma.reachOutEvent.create({
       data: {
         contactId: existing.id,
@@ -416,6 +451,7 @@ router.post(
     });
 
     return res.status(201).json({
+      duplicate: false,
       reachOut: serializeReachOut(event),
       contact: serializeContact(existing),
     });

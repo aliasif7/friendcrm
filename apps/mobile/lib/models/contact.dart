@@ -13,6 +13,7 @@ class Contact {
     this.notes,
     this.email,
     this.phone,
+    this.linkedinUrl,
     this.preferredChannel,
     this.cadenceDays,
     this.lastContactedAt,
@@ -32,6 +33,7 @@ class Contact {
   final String? notes;
   final String? email;
   final String? phone;
+  final String? linkedinUrl;
   final String? preferredChannel;
   final int? cadenceDays;
   final DateTime? lastContactedAt;
@@ -59,6 +61,7 @@ class Contact {
       notes: json['notes'] as String?,
       email: json['email'] as String?,
       phone: json['phone'] as String?,
+      linkedinUrl: json['linkedinUrl'] as String?,
       preferredChannel: json['preferredChannel'] as String?,
       cadenceDays: json['cadenceDays'] as int?,
       lastContactedAt: parse(json['lastContactedAt']),

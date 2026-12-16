@@ -42,6 +42,7 @@ export function serializeContact(
     notes: contact.notes,
     email: contact.email,
     phone: contact.phone,
+    linkedinUrl: contact.linkedinUrl ?? null,
     preferredChannel: contact.preferredChannel,
     cadenceDays: contact.cadenceDays,
     lastContactedAt: contact.lastContactedAt?.toISOString() ?? null,
@@ -63,6 +64,7 @@ export type ContactDto = {
   notes: string | null;
   email: string | null;
   phone: string | null;
+  linkedinUrl: string | null;
   preferredChannel: string | null;
   cadenceDays: number | null;
   lastContactedAt: string | null;

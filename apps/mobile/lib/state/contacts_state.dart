@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/contact.dart';
 import '../services/api_client.dart';
 import '../services/reach_out_texts.dart';
+import '../services/share_ingest.dart';
 
 class ContactsState extends ChangeNotifier {
   ContactsState(this._client);
@@ -191,6 +192,63 @@ class ContactsState extends ChangeNotifier {
     upsertContact(contact);
     await Future.wait([refreshHome(), refreshContacts()]);
     return contact;
+  }
+
+  /// Parse a LinkedIn share / screenshot and suggest friend matches.
+  Future<ShareInterpretResult> interpretShare(SharePayload payload) async {
+    final json = await _client.request(
+      'POST',
+      '/share/interpret',
+      body: shareInterpretBody(payload),
+      // Vision + Claude can exceed the default 12s client timeout.
+      requestTimeout: const Duration(seconds: 45),
+    );
+    final extract = ShareExtract.fromJson(
+      json['extract'] as Map<String, dynamic>? ?? const {},
+    );
+    final matches = ((json['matches'] as List?) ?? [])
+        .map((e) => ShareMatch.fromJson(e as Map<String, dynamic>))
+        .toList();
+    return ShareInterpretResult(
+      extract: extract,
+      matches: matches,
+      canAutoSave: json['canAutoSave'] as bool? ?? false,
+    );
+  }
+
+  /// Confirm a share: learn identity maps, save life update, skip duplicates.
+  Future<ShareConfirmResult> confirmShare({
+    required String contactId,
+    required String summary,
+    required String updateType,
+    String? personName,
+    String? linkedinUrl,
+    String? sourceUrl,
+  }) async {
+    final json = await _client.request(
+      'POST',
+      '/share/confirm',
+      body: {
+        'contactId': contactId,
+        'summary': summary,
+        'updateType': updateType,
+        if (personName != null && personName.isNotEmpty) 'personName': personName,
+        if (linkedinUrl != null && linkedinUrl.isNotEmpty) 'linkedinUrl': linkedinUrl,
+        if (sourceUrl != null && sourceUrl.isNotEmpty) 'sourceUrl': sourceUrl,
+      },
+    );
+    final contact = Contact.fromJson(json['contact'] as Map<String, dynamic>);
+    upsertContact(contact);
+    return ShareConfirmResult(
+      reachOut: ReachOutEvent.fromJson(json['reachOut'] as Map<String, dynamic>),
+      contact: contact,
+      duplicate: json['duplicate'] as bool? ?? false,
+    );
+  }
+
+  /// Undo a share life update (high-confidence auto-save snackbar).
+  Future<void> undoShareLifeUpdate(String eventId) async {
+    await _client.request('DELETE', '/share/life-updates/$eventId');
   }
 
   /// Manual life update (does not count as a hello / change cadence).

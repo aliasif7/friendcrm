@@ -124,6 +124,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
                 ListTile(
+                  leading: const Icon(Icons.ios_share_outlined),
+                  title: const Text('From a LinkedIn share'),
+                  subtitle: const Text('Paste a post or drop in a screenshot'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    context.push('/share');
+                  },
+                ),
+                ListTile(
                   leading: const Icon(Icons.groups_outlined),
                   title: const Text('New group'),
                   subtitle: const Text('A circle to message on a cadence'),

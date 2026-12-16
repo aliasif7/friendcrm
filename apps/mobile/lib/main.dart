@@ -17,9 +17,12 @@ import 'screens/groups/group_detail_screen.dart';
 import 'screens/groups/group_form_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'screens/settings/settings_screen.dart';
+import 'screens/share/share_ingest_screen.dart';
 import 'screens/shell.dart';
 import 'services/force_update.dart';
 import 'services/push_service.dart';
+import 'services/share_ingest.dart';
+import 'services/share_intent_listener.dart';
 import 'services/token_store.dart';
 import 'state/auth_state.dart';
 import 'state/contacts_state.dart';
@@ -165,6 +168,8 @@ class EmberApp extends StatefulWidget {
 
 class _EmberAppState extends State<EmberApp> {
   late final GoRouter _router;
+  ShareIntentListener? _shareListener;
+  SharePayload? _pendingShare;
 
   @override
   void initState() {
@@ -202,6 +207,15 @@ class _EmberAppState extends State<EmberApp> {
           builder: (context, state) => ResetPasswordScreen(
             token: state.uri.queryParameters['token'],
           ),
+        ),
+        GoRoute(
+          path: '/share',
+          builder: (context, state) {
+            final extra = state.extra;
+            return ShareIngestScreen(
+              initial: extra is SharePayload ? extra : null,
+            );
+          },
         ),
         StatefulShellRoute.indexedStack(
           builder: (context, state, navigationShell) =>
@@ -275,6 +289,32 @@ class _EmberAppState extends State<EmberApp> {
         ),
       ],
     );
+
+    _shareListener = ShareIntentListener(onShare: _openShare);
+    unawaited(_shareListener!.start());
+    widget.auth.addListener(_flushPendingShare);
+  }
+
+  void _openShare(SharePayload payload) {
+    if (!widget.auth.isAuthenticated) {
+      _pendingShare = payload;
+      return;
+    }
+    _router.go('/share', extra: payload);
+  }
+
+  void _flushPendingShare() {
+    final pending = _pendingShare;
+    if (!widget.auth.isAuthenticated || pending == null) return;
+    _pendingShare = null;
+    _router.go('/share', extra: pending);
+  }
+
+  @override
+  void dispose() {
+    widget.auth.removeListener(_flushPendingShare);
+    _shareListener?.dispose();
+    super.dispose();
   }
 
   @override
