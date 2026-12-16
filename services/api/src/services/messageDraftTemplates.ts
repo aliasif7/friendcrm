@@ -19,8 +19,35 @@ function personalNote(contact: Contact): string | null {
   return pick(contact.howYouKnowThem) || pick(contact.notes);
 }
 
-/** Deterministic fallback used when no AI key is set or the model fails. */
-export function templateLifeUpdateDrafts(
+/** Always-on default: generic check-in, not tied to the life update. */
+export function beenAMinuteDraft(contact: Contact): MessageDraftOption {
+  const first = firstNameOf(contact.name);
+  return {
+    id: "been_a_minute",
+    label: "Been a minute",
+    body: `Hey ${first}, it's been a minute. How have you been?`,
+  };
+}
+
+function updateLabel(update: LifeUpdateDraftInput): string {
+  switch (update.updateType) {
+    case "new_job":
+      return update.company ? `About ${update.company}` : "New job";
+    case "promotion":
+      return update.role ? `About ${update.role}` : "Promotion";
+    case "anniversary":
+      return update.years != null ? `${update.years} years` : "Anniversary";
+    case "birthday":
+      return "Birthday";
+    default: {
+      const s = update.summary.trim();
+      return s.length <= 28 ? s || "Your update" : `${s.slice(0, 27).trim()}…`;
+    }
+  }
+}
+
+/** Two update-tied drafts (no been-a-minute). */
+function updateTiedDrafts(
   contact: Contact,
   update: LifeUpdateDraftInput,
 ): MessageDraftOption[] {
@@ -29,26 +56,22 @@ export function templateLifeUpdateDrafts(
   const company = update.company?.trim() || null;
   const role = update.role?.trim() || null;
   const years = update.years ?? null;
+  const label = updateLabel(update);
 
   switch (update.updateType) {
     case "birthday":
       return [
         {
           id: "bday_warm",
-          label: "Birthday",
+          label,
           body: note
             ? `Happy birthday ${first}! Hope you're doing something fun today. Miss our ${note} energy.`
             : `Happy birthday ${first}! Hope you're doing something fun today. We're overdue for a catch-up.`,
         },
         {
           id: "bday_short",
-          label: "Short hello",
+          label: "Birthday hello",
           body: `Happy birthday ${first}! Hope it's a great one.`,
-        },
-        {
-          id: "bday_catchup",
-          label: "Catch up",
-          body: `Happy birthday ${first}! Would love to catch up soon if you're free.`,
         },
       ];
     case "anniversary": {
@@ -57,20 +80,15 @@ export function templateLifeUpdateDrafts(
       return [
         {
           id: "anniv_congrats",
-          label: "Congrats",
-          body: `Hey ${first}, ${yearsBit}${atBit}, that's awesome. Hope you're still loving it. What's been the best part lately?`,
-        },
-        {
-          id: "anniv_short",
-          label: "Short hello",
-          body: `Congrats on ${yearsBit}${atBit}, ${first}! Really cool to see.`,
+          label,
+          body: `Hey ${first}, saw you're celebrating ${yearsBit}${atBit}. That's awesome. What's been the best part lately?`,
         },
         {
           id: "anniv_catchup",
-          label: "Catch up",
+          label: "Anniversary catch-up",
           body: note
-            ? `Hey ${first}, saw the work anniversary news. Still think about ${note}. Coffee soon?`
-            : `Hey ${first}, saw the work anniversary news. Coffee soon to celebrate?`,
+            ? `Hey ${first}, congrats on ${yearsBit}${atBit}. Still think about ${note}. Coffee soon to celebrate?`
+            : `Hey ${first}, congrats on ${yearsBit}${atBit}. Coffee soon to celebrate?`,
         },
       ];
     }
@@ -80,20 +98,15 @@ export function templateLifeUpdateDrafts(
       return [
         {
           id: "promo_congrats",
-          label: "Congrats",
+          label,
           body: note
-            ? `Hey ${first}, congrats on ${roleBit}${atBit}! Well deserved. You were great at ${note}. Coffee soon?`
-            : `Hey ${first}, congrats on ${roleBit}${atBit}! Well deserved. Coffee soon?`,
-        },
-        {
-          id: "promo_short",
-          label: "Short hello",
-          body: `Congrats on ${roleBit}${atBit}, ${first}! So happy for you.`,
+            ? `Hey ${first}, just saw the news about ${roleBit}${atBit}. Congrats, well deserved. You were great at ${note}. Coffee soon?`
+            : `Hey ${first}, just saw the news about ${roleBit}${atBit}. Congrats, well deserved. Coffee soon?`,
         },
         {
           id: "promo_proud",
           label: "Proud of you",
-          body: `Just saw the news, ${first}. Congrats on ${roleBit}${atBit}. Proud of you.`,
+          body: `Just saw you're ${roleBit}${atBit} now, ${first}. Congrats. Proud of you.`,
         },
       ];
     }
@@ -103,19 +116,14 @@ export function templateLifeUpdateDrafts(
       return [
         {
           id: "job_congrats",
-          label: "Congrats",
+          label,
           body: note
             ? `Hey ${first}! Just saw you're at ${detail} now, huge congrats. Still into ${note}? Would love to hear how it's going.`
             : `Hey ${first}! Just saw you're at ${detail} now, huge congrats. Would love to hear how it's going.`,
         },
         {
-          id: "job_short",
-          label: "Short hello",
-          body: `Congrats on the new role at ${atBit}, ${first}! Exciting news.`,
-        },
-        {
           id: "job_catchup",
-          label: "Catch up",
+          label: "Ask about it",
           body: `Hey ${first}, saw the ${detail} news. Want to catch up soon and tell me about it?`,
         },
       ];
@@ -124,23 +132,63 @@ export function templateLifeUpdateDrafts(
       return [
         {
           id: "other_saw",
-          label: "Saw the news",
-          body: `Hey ${first}! Just saw: ${update.summary}. Congrats, would love to hear more.`,
-        },
-        {
-          id: "other_short",
-          label: "Short hello",
-          body: `Hey ${first}, saw your update. Congrats!`,
+          label,
+          body: `Hey ${first}! Just saw your update (${update.summary}). Congrats, would love to hear more.`,
         },
         {
           id: "other_catchup",
-          label: "Catch up",
+          label: "Ask about it",
           body: note
-            ? `Hey ${first}, saw your latest update. Still smiling about ${note}. Catch up soon?`
-            : `Hey ${first}, saw your latest update. Free to catch up soon?`,
+            ? `Hey ${first}, saw this: ${update.summary}. Still smiling about ${note}. Catch up soon?`
+            : `Hey ${first}, saw this: ${update.summary}. Free to catch up soon?`,
         },
       ];
   }
+}
+
+/**
+ * Always: (1) been-a-minute default, then (2–3) drafts that name the life update.
+ */
+export function templateLifeUpdateDrafts(
+  contact: Contact,
+  update: LifeUpdateDraftInput,
+): MessageDraftOption[] {
+  return [beenAMinuteDraft(contact), ...updateTiedDrafts(contact, update)].slice(
+    0,
+    3,
+  );
+}
+
+/**
+ * Merge AI customs with the fixed been-a-minute default first.
+ * Customs must reference the update; fill from templates if AI undersupplies.
+ */
+export function mergeWithBeenAMinute(
+  contact: Contact,
+  update: LifeUpdateDraftInput,
+  custom: MessageDraftOption[],
+): MessageDraftOption[] {
+  const defaultOpt = beenAMinuteDraft(contact);
+  const tiedFallback = updateTiedDrafts(contact, update);
+  const customs = custom
+    .filter((o) => {
+      const body = o.body.toLowerCase();
+      return !body.includes("been a minute") && o.body.trim().length > 0;
+    })
+    .slice(0, 2)
+    .map((o, i) => ({
+      ...o,
+      id: o.id || `ai_update_${i + 1}`,
+      label: (o.label || updateLabel(update)).trim().slice(0, 40),
+    }));
+
+  while (customs.length < 2) {
+    const next = tiedFallback[customs.length];
+    if (!next) break;
+    customs.push(next);
+  }
+
+  return [defaultOpt, ...customs].slice(0, 3);
 }
 
 export function personalNoteForPrompt(contact: Contact): string | null {
