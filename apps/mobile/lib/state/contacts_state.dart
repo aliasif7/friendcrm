@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/contact.dart';
 import '../services/api_client.dart';
+import '../services/reach_out_texts.dart';
 
 class ContactsState extends ChangeNotifier {
   ContactsState(this._client);
@@ -209,6 +210,42 @@ class ContactsState extends ChangeNotifier {
       },
     );
     return ReachOutEvent.fromJson(json['reachOut'] as Map<String, dynamic>);
+  }
+
+  /// AI (or template) SMS drafts for a life update.
+  Future<({List<ReachOutTextOption> options, String source})> fetchMessageDrafts(
+    String id, {
+    required String summary,
+    required String updateType,
+    String? company,
+    String? role,
+    int? years,
+  }) async {
+    final json = await _client.request(
+      'POST',
+      '/contacts/$id/message-drafts',
+      body: {
+        'kind': 'life_update',
+        'summary': summary,
+        'updateType': updateType,
+        if (company != null && company.isNotEmpty) 'company': company,
+        if (role != null && role.isNotEmpty) 'role': role,
+        ?'years': years,
+      },
+    );
+    final source = json['source'] as String? ?? 'template';
+    final options = ((json['options'] as List?) ?? [])
+        .map((e) {
+          final m = e as Map<String, dynamic>;
+          return ReachOutTextOption(
+            id: m['id'] as String? ?? 'opt',
+            label: m['label'] as String? ?? 'Suggestion',
+            body: m['body'] as String? ?? '',
+          );
+        })
+        .where((o) => o.body.trim().isNotEmpty)
+        .toList();
+    return (options: options, source: source);
   }
 
   Future<Contact> snooze(String id, int days) async {

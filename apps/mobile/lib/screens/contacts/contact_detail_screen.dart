@@ -123,14 +123,44 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
       await _reload();
       if (!mounted) return;
 
-      final options = buildLifeUpdateTexts(contact, draft.parsed);
+      // Prefer server AI drafts; fall back to on-device templates if the call fails.
+      var options = buildLifeUpdateTexts(contact, draft.parsed);
+      var source = 'template';
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => const PopScope(
+          canPop: false,
+          child: Center(child: EmberLoader(size: 56, label: 'Writing drafts…')),
+        ),
+      );
+      try {
+        final drafts = await contacts.fetchMessageDrafts(
+          widget.contactId,
+          summary: draft.summary,
+          updateType: draft.updateType,
+          company: draft.parsed.company,
+          role: draft.parsed.role,
+          years: draft.parsed.years,
+        );
+        if (drafts.options.isNotEmpty) {
+          options = drafts.options;
+          source = drafts.source;
+        }
+      } catch (_) {
+        // Keep local templates.
+      }
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+      if (!mounted) return;
+
       final result = await showReachOutTextSheet(
         context,
         contact: contact,
         options: options,
         title: 'Draft a hello for ${contact.name}',
-        subtitle:
-            '${lifeUpdateTypeLabel(draft.updateType)}: ${draft.summary}. Pick a starter, tweak it, then send.',
+        subtitle: source == 'ai'
+            ? '${lifeUpdateTypeLabel(draft.updateType)}: ${draft.summary}. AI starters. Tweak, then send.'
+            : '${lifeUpdateTypeLabel(draft.updateType)}: ${draft.summary}. Pick a starter, tweak it, then send.',
       );
       if (!mounted) return;
       if (result.action == ReachOutTextAction.dismissed) {
