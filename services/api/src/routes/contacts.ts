@@ -40,6 +40,13 @@ const contactBodySchema = z.object({
   notes: z.string().max(10_000).nullable().optional(),
   email: z.string().email().max(320).nullable().optional().or(z.literal("")),
   phone: z.string().max(40).nullable().optional(),
+  linkedinUrl: z
+    .string()
+    .url()
+    .max(2000)
+    .nullable()
+    .optional()
+    .or(z.literal("")),
   preferredChannel: channelEnum.nullable().optional(),
   cadenceDays: z.number().int().min(1).max(365).nullable().optional(),
   lastContactedAt: z.string().datetime().nullable().optional(),
@@ -128,6 +135,10 @@ router.post(
         notes: body.notes ?? null,
         email: normalizeEmail(body.email) ?? null,
         phone: body.phone ?? null,
+        linkedinUrl:
+          body.linkedinUrl === undefined || body.linkedinUrl === ""
+            ? null
+            : body.linkedinUrl,
         preferredChannel: body.preferredChannel ?? null,
         cadenceDays,
         lastContactedAt,
@@ -195,6 +206,14 @@ router.patch(
         ...(body.notes !== undefined ? { notes: body.notes } : {}),
         ...(body.email !== undefined ? { email: normalizeEmail(body.email) ?? null } : {}),
         ...(body.phone !== undefined ? { phone: body.phone } : {}),
+        ...(body.linkedinUrl !== undefined
+          ? {
+              linkedinUrl:
+                body.linkedinUrl === "" || body.linkedinUrl === null
+                  ? null
+                  : body.linkedinUrl,
+            }
+          : {}),
         ...(body.preferredChannel !== undefined
           ? { preferredChannel: body.preferredChannel }
           : {}),

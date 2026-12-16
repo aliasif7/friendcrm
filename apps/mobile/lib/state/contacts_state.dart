@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/contact.dart';
 import '../services/api_client.dart';
 import '../services/reach_out_texts.dart';
+import '../services/share_ingest.dart';
 
 class ContactsState extends ChangeNotifier {
   ContactsState(this._client);
@@ -191,6 +192,22 @@ class ContactsState extends ChangeNotifier {
     upsertContact(contact);
     await Future.wait([refreshHome(), refreshContacts()]);
     return contact;
+  }
+
+  /// Parse a LinkedIn share / screenshot and suggest friend matches.
+  Future<ShareInterpretResult> interpretShare(SharePayload payload) async {
+    final json = await _client.request(
+      'POST',
+      '/share/interpret',
+      body: shareInterpretBody(payload),
+    );
+    final extract = ShareExtract.fromJson(
+      json['extract'] as Map<String, dynamic>? ?? const {},
+    );
+    final matches = ((json['matches'] as List?) ?? [])
+        .map((e) => ShareMatch.fromJson(e as Map<String, dynamic>))
+        .toList();
+    return ShareInterpretResult(extract: extract, matches: matches);
   }
 
   /// Manual life update (does not count as a hello / change cadence).

@@ -78,6 +78,8 @@ model Contact {
   notes            String?           @db.VarChar(10000)
   email            String?
   phone            String?
+  /// LinkedIn profile URL saved after share-to-Ember confirm (future auto-match).
+  linkedinUrl      String?           @map("linkedin_url") @db.VarChar(2000)
   preferredChannel PreferredChannel? @map("preferred_channel")
   cadenceDays      Int?              @map("cadence_days")
   lastContactedAt  DateTime?         @map("last_contacted_at")

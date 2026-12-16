@@ -10,6 +10,7 @@ import meRoutes from "./routes/me";
 import contactsRoutes from "./routes/contacts";
 import groupsRoutes from "./routes/groups";
 import homeRoutes from "./routes/home";
+import shareRoutes from "./routes/share";
 import appRoutes from "./routes/app";
 import testReminderRoutes from "./temporary/testReminder";
 import { asyncHandler } from "./middleware/asyncHandler";
@@ -28,7 +29,8 @@ export function createApp() {
       origin: env.CORS_ORIGIN === "*" ? true : env.CORS_ORIGIN.split(","),
     }),
   );
-  app.use(express.json({ limit: "1mb" }));
+  // Share-to-Ember screenshots arrive as compressed JPEG base64 (~few MB).
+  app.use(express.json({ limit: "6mb" }));
   app.use(
     pinoHttp({
       logger,
@@ -56,6 +58,7 @@ export function createApp() {
   app.use("/v1/contacts", contactsRoutes);
   app.use("/v1/groups", groupsRoutes);
   app.use("/v1/home", homeRoutes);
+  app.use("/v1/share", shareRoutes);
 
   // Manual trigger for local/dev ops (auth required)
   app.post(
