@@ -441,6 +441,9 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                           _chip(warmthLabel(c)),
                           if (c.cadenceDays != null) _chip('Every ${c.cadenceDays} days'),
                           if (c.preferredChannel != null) _chip(c.preferredChannel!),
+                          if (c.instagramHandle?.isNotEmpty == true)
+                            _chip('@${c.instagramHandle}'),
+                          if (c.linkedinUrl?.isNotEmpty == true) _chip('LinkedIn'),
                           if (c.lastContactedAt != null)
                             _chip(
                               'Last ${DateFormat.yMMMd().format(c.lastContactedAt!.toLocal())}',

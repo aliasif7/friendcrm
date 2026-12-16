@@ -1,7 +1,9 @@
 import { prisma } from "../lib/prisma";
 import {
   normalizeAliasKey,
+  normalizeInstagramHandle,
   normalizeLinkedInUrl,
+  normalizeSourceUrl,
   normalizeSummaryKey,
 } from "./shareInterpretCore";
 
@@ -12,6 +14,7 @@ export async function learnShareIdentity(input: {
   contactId: string;
   personName?: string | null;
   linkedinUrl?: string | null;
+  instagramHandle?: string | null;
 }): Promise<void> {
   const ops: Array<Promise<unknown>> = [];
 
@@ -32,6 +35,30 @@ export async function learnShareIdentity(input: {
           contactId: input.contactId,
           kind: "linkedin_url",
           key,
+        },
+        update: {
+          contactId: input.contactId,
+        },
+      }),
+    );
+  }
+
+  const ig = normalizeInstagramHandle(input.instagramHandle);
+  if (ig) {
+    ops.push(
+      prisma.shareIdentityMap.upsert({
+        where: {
+          userId_kind_key: {
+            userId: input.userId,
+            kind: "instagram_handle",
+            key: ig,
+          },
+        },
+        create: {
+          userId: input.userId,
+          contactId: input.contactId,
+          kind: "instagram_handle",
+          key: ig,
         },
         update: {
           contactId: input.contactId,
@@ -81,7 +108,7 @@ export async function findDuplicateLifeUpdate(input: {
   const since = new Date(now.getTime() - DUPLICATE_WINDOW_MS);
   const summaryKey = normalizeSummaryKey(input.summary);
   const sourceUrl = input.sourceUrl?.trim()
-    ? normalizeLinkedInUrl(input.sourceUrl.trim())
+    ? normalizeSourceUrl(input.sourceUrl.trim())
     : null;
 
   const recent = await prisma.reachOutEvent.findMany({
@@ -98,7 +125,7 @@ export async function findDuplicateLifeUpdate(input: {
   for (const event of recent) {
     if (sourceUrl && event.sourceUrl) {
       try {
-        if (normalizeLinkedInUrl(event.sourceUrl) === sourceUrl) {
+        if (normalizeSourceUrl(event.sourceUrl) === sourceUrl) {
           return event;
         }
       } catch {

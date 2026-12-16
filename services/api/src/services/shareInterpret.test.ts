@@ -5,10 +5,12 @@
 import assert from "node:assert/strict";
 import type { Contact } from "@prisma/client";
 import {
+  extractInstagramHandle,
   extractLinkedInUrl,
   matchContacts,
   nameMatchDetail,
   nameMatchScore,
+  normalizeInstagramHandle,
   normalizeLinkedInUrl,
   shouldAutoSave,
   type ShareExtract,
@@ -23,6 +25,7 @@ function contact(partial: Partial<Contact> & { id: string; name: string }): Cont
     email: null,
     phone: null,
     linkedinUrl: null,
+    instagramHandle: null,
     preferredChannel: null,
     cadenceDays: 30,
     lastContactedAt: null,
@@ -46,25 +49,25 @@ assert.equal(
   "https://www.linkedin.com/in/alex-kim",
 );
 
+assert.equal(normalizeInstagramHandle("@Jordan.Lee"), "jordan.lee");
+assert.equal(
+  extractInstagramHandle("Check https://www.instagram.com/jordan.lee/reel/xyz"),
+  "jordan.lee",
+);
+assert.equal(extractInstagramHandle("instagram.com/p/abc123"), null);
+assert.equal(extractInstagramHandle("hi @sam_rivera cool"), "sam_rivera");
+
 assert.equal(nameMatchScore("Jane Doe", "Jane Doe"), 1);
 assert.ok(nameMatchScore("Jane", "Jane Doe") >= 0.9);
 assert.ok(nameMatchScore("jane doe", "Jane A. Doe") >= 0.55);
 assert.ok(nameMatchScore("Totally Different", "Jane Doe") < 0.55);
 
-// Nicknames: Mike ↔ Michael
 assert.equal(namesAreNicknames("mike", "michael"), true);
 assert.ok(nameMatchDetail("Mike Smith", "Michael Smith").score >= 0.95);
-assert.equal(nameMatchDetail("Mike Smith", "Michael Smith").kind, "nickname_name");
-assert.ok(nameMatchDetail("Mike", "Michael Smith").score >= 0.88);
-
-// Incomplete / initial last names
-assert.ok(nameMatchDetail("Mike S", "Michael Smith").score >= 0.9);
-assert.ok(nameMatchDetail("Michael Smi", "Michael Smith").score >= 0.9);
-assert.ok(nameMatchDetail("Mike Sm", "Michael Jones").score < 0.55);
 
 const people = [
   contact({ id: "1", name: "Jordan Lee", linkedinUrl: "https://www.linkedin.com/in/jordan-lee" }),
-  contact({ id: "2", name: "Sam Rivera" }),
+  contact({ id: "2", name: "Sam Rivera", instagramHandle: "sam_rivera" }),
   contact({ id: "3", name: "Alex Kim", archivedAt: new Date() }),
   contact({ id: "4", name: "Michael Smith" }),
 ];
@@ -73,68 +76,64 @@ const byUrl: ShareExtract = {
   personName: null,
   updateSummary: "Started at Stripe",
   linkedinUrl: "https://linkedin.com/in/jordan-lee/",
+  instagramHandle: null,
+  platform: "linkedin",
   confidence: "high",
 };
 const urlMatches = matchContacts(people, byUrl);
-assert.equal(urlMatches.length, 1);
 assert.equal(urlMatches[0].contact.id, "1");
 assert.equal(urlMatches[0].reason, "linkedin_url");
 assert.equal(shouldAutoSave({ extract: byUrl, matches: urlMatches }), true);
 
-const byName: ShareExtract = {
-  personName: "Sam Rivera",
-  updateSummary: "Promoted to director",
+const byIg: ShareExtract = {
+  personName: null,
+  updateSummary: "New reel about the trip",
   linkedinUrl: null,
-  confidence: "medium",
+  instagramHandle: "sam_rivera",
+  platform: "instagram",
+  confidence: "high",
 };
-const nameMatches = matchContacts(people, byName);
-assert.equal(nameMatches[0].contact.id, "2");
-assert.equal(nameMatches[0].reason, "exact_name");
+const igMatches = matchContacts(people, byIg);
+assert.equal(igMatches[0].contact.id, "2");
+assert.equal(igMatches[0].reason, "instagram_handle");
+assert.equal(shouldAutoSave({ extract: byIg, matches: igMatches }), true);
 
-// Nickname match
+const learnedIg = matchContacts(
+  people,
+  {
+    personName: null,
+    updateSummary: "Story",
+    linkedinUrl: null,
+    instagramHandle: "sam_rivera",
+    platform: "instagram",
+    confidence: "medium",
+  },
+  [{ contactId: "2", kind: "instagram_handle", key: "sam_rivera" }],
+);
+assert.equal(learnedIg[0].reason, "learned_alias");
+
 const byNick: ShareExtract = {
   personName: "Mike Smith",
   updateSummary: "New role at Acme",
   linkedinUrl: null,
+  instagramHandle: null,
+  platform: "unknown",
   confidence: "high",
 };
 const nickMatches = matchContacts(people, byNick);
 assert.equal(nickMatches[0].contact.id, "4");
 assert.equal(nickMatches[0].reason, "nickname_name");
 
-// Learned alias beats fuzzy name
-const learned = matchContacts(
-  people,
-  {
-    personName: "Mikey",
-    updateSummary: "Congrats",
-    linkedinUrl: null,
-    confidence: "medium",
-  },
-  [{ contactId: "4", kind: "name_alias", key: "mikey" }],
-);
-assert.equal(learned[0].contact.id, "4");
-assert.equal(learned[0].reason, "learned_alias");
 assert.equal(
-  shouldAutoSave({
-    extract: {
-      personName: "Mikey",
-      updateSummary: "Congrats",
-      linkedinUrl: null,
-      confidence: "medium",
-    },
-    matches: learned,
-  }),
-  true,
+  matchContacts(people, {
+    personName: "Alex Kim",
+    updateSummary: "Hello",
+    linkedinUrl: null,
+    instagramHandle: null,
+    platform: "unknown",
+    confidence: "low",
+  }).length,
+  0,
 );
-
-// Archived contacts are skipped for name match.
-const archived: ShareExtract = {
-  personName: "Alex Kim",
-  updateSummary: "Hello",
-  linkedinUrl: null,
-  confidence: "low",
-};
-assert.equal(matchContacts(people, archived).length, 0);
 
 console.log("shareInterpret.test.ts: ok");

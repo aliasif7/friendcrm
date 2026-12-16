@@ -18,6 +18,7 @@ const contact = {
   email: null,
   phone: null,
   linkedinUrl: null,
+  instagramHandle: null,
   preferredChannel: null,
   cadenceDays: 30,
   lastContactedAt: null,
