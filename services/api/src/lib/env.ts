@@ -48,8 +48,11 @@ const envSchema = z.object({
   IOS_UPDATE_URL: z.string().default("itms-beta://"),
   ANDROID_UPDATE_URL: z.string().default(""),
   // Optional AI for life-update message drafts (templates used when unset).
+  // Prefer OpenAI, then Anthropic (Claude), then Gemini when several are set.
   OPENAI_API_KEY: z.string().optional().default(""),
   OPENAI_MODEL: z.string().optional().default("gpt-4o-mini"),
+  ANTHROPIC_API_KEY: z.string().optional().default(""),
+  ANTHROPIC_MODEL: z.string().optional().default("claude-haiku-4-5"),
   GEMINI_API_KEY: z.string().optional().default(""),
   GEMINI_MODEL: z.string().optional().default("gemini-2.0-flash"),
 });

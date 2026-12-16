@@ -99,6 +99,43 @@ async function draftWithOpenAI(
   return parseModelJson(content);
 }
 
+async function draftWithAnthropic(
+  contact: Contact,
+  update: LifeUpdateDraftInput,
+): Promise<MessageDraftOption[] | null> {
+  const key = env.ANTHROPIC_API_KEY.trim();
+  if (!key) return null;
+  const model = env.ANTHROPIC_MODEL.trim() || "claude-haiku-4-5";
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 1024,
+      temperature: 0.7,
+      system: "You write short, warm SMS drafts for Ember. Reply with JSON only.",
+      messages: [{ role: "user", content: buildPrompt(contact, update) }],
+    }),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    console.warn("Anthropic draft failed", res.status, text.slice(0, 200));
+    return null;
+  }
+  const json = (await res.json()) as {
+    content?: Array<{ type?: string; text?: string }>;
+  };
+  const content =
+    json.content?.find((p) => p.type === "text")?.text ??
+    json.content?.[0]?.text ??
+    "";
+  return parseModelJson(content);
+}
+
 async function draftWithGemini(
   contact: Contact,
   update: LifeUpdateDraftInput,
@@ -133,7 +170,8 @@ async function draftWithGemini(
 }
 
 /**
- * Prefer OpenAI, then Gemini. Falls back to templates when unset or on error.
+ * Prefer OpenAI, then Anthropic (Claude), then Gemini.
+ * Falls back to templates when unset or on error.
  */
 export async function generateLifeUpdateDrafts(
   contact: Contact,
@@ -142,6 +180,7 @@ export async function generateLifeUpdateDrafts(
   try {
     const ai =
       (await draftWithOpenAI(contact, update)) ??
+      (await draftWithAnthropic(contact, update)) ??
       (await draftWithGemini(contact, update));
     if (ai) return { options: ai, source: "ai" };
   } catch (err) {
