@@ -56,6 +56,47 @@ void main() {
     expect(parsed.sourceUrl, contains('instagram.com'));
   });
 
+  test('parseLifeUpdatePaste treats a lowercase Yosemite comment as travel', () {
+    final parsed = parseLifeUpdatePaste('they went to yosemite');
+    expect(parsed.updateType, LifeUpdateType.travel);
+    expect(parsed.summary, 'Went to Yosemite');
+  });
+
+  test('preferredLifeUpdateText keeps a Yosemite comment over a generic photo read', () {
+    expect(
+      preferredLifeUpdateText(
+        userText: 'they went to yosemite',
+        suggested: 'Life update',
+      ),
+      'they went to yosemite',
+    );
+    expect(
+      preferredLifeUpdateText(
+        userText: 'they went to yosemite',
+        suggested: 'Went camping',
+      ),
+      'they went to yosemite',
+    );
+    expect(
+      preferredLifeUpdateText(
+        userText: 'they went to yosemite',
+        suggested: 'Went camping in Yosemite',
+      ),
+      'Went camping in Yosemite',
+    );
+    expect(isPlaceholderLifeUpdateSummary('Life update'), isTrue);
+  });
+
+  test('buildLifeUpdateTexts mentions Yosemite from the saved comment', () {
+    final options = buildLifeUpdateTexts(
+      _contact(name: 'Zako Abraham'),
+      parseLifeUpdatePaste('they went to yosemite'),
+    );
+    expect(options[1].body.toLowerCase(), contains('yosemite'));
+    expect(options[2].body.toLowerCase(), contains('yosemite'));
+    expect(options[1].body.toLowerCase(), isNot(contains('your life update')));
+  });
+
   test('parseLifeUpdatePaste freeform other keeps the typed moment', () {
     final parsed = parseLifeUpdatePaste('Adopted a puppy named Mochi');
     expect(parsed.updateType, LifeUpdateType.other);

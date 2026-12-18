@@ -12,6 +12,7 @@ import {
   nameMatchScore,
   normalizeInstagramHandle,
   normalizeLinkedInUrl,
+  preferCaptionSummary,
   shouldAutoSave,
   type ShareExtract,
 } from "./shareInterpretCore";
@@ -134,6 +135,19 @@ assert.equal(
     confidence: "low",
   }).length,
   0,
+);
+
+assert.equal(
+  preferCaptionSummary("they went to yosemite", "Life update"),
+  "they went to yosemite",
+);
+assert.equal(
+  preferCaptionSummary("they went to yosemite", "Went camping"),
+  "they went to yosemite",
+);
+assert.equal(
+  preferCaptionSummary("they went to yosemite", "Went camping in Yosemite"),
+  "Went camping in Yosemite",
 );
 
 console.log("shareInterpret.test.ts: ok");

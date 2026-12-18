@@ -4,6 +4,7 @@ import {
   heuristicExtract,
   normalizeInstagramHandle,
   normalizeLinkedInUrl,
+  preferCaptionSummary,
   type ShareExtract,
   type SharePlatform,
 } from "./shareInterpretCore";
@@ -83,6 +84,9 @@ function userPrompt(text: string | null, contactName: string | null, hasImage: b
   const about = contactName
     ? `This update is about ${contactName}. Write updateSummary about them.\n\n`
     : "";
+  if (text && hasImage) {
+    return `${about}Shared content / caption:\n${text.slice(0, 4000)}\n\nAlso read the attached photo. The caption is what the user said happened. Keep those facts in updateSummary, including any place they named.\n\nExtract personName, updateSummary, linkedinUrl, instagramHandle, platform.`;
+  }
   if (text) {
     return `${about}Shared content / caption:\n${text.slice(0, 4000)}\n\nExtract personName, updateSummary, linkedinUrl, instagramHandle, platform.`;
   }
@@ -290,7 +294,10 @@ export async function interpretShare(input: {
 
   return {
     personName: ai.personName ?? heuristic.personName,
-    updateSummary: ai.updateSummary ?? heuristic.updateSummary,
+    updateSummary: preferCaptionSummary(
+      text,
+      ai.updateSummary ?? heuristic.updateSummary,
+    ),
     linkedinUrl: ai.linkedinUrl ?? heuristic.linkedinUrl,
     instagramHandle: ai.instagramHandle ?? heuristic.instagramHandle,
     platform,

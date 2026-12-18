@@ -140,12 +140,14 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
     try {
       final result = await context.read<ContactsState>().interpretShare(payload);
       if (!mounted) return;
-      final parsed = parseLifeUpdatePaste(
-        result.extract.updateSummary ?? payload.text ?? '',
+      final chosen = preferredLifeUpdateText(
+        userText: payload.text ?? '',
+        suggested: result.extract.updateSummary ?? '',
       );
-      final summary = result.extract.updateSummary?.trim().isNotEmpty == true
-          ? result.extract.updateSummary!
-          : parsed.summary;
+      final parsed = parseLifeUpdatePaste(
+        chosen.isNotEmpty ? chosen : (payload.text ?? ''),
+      );
+      final summary = parsed.summary;
       setState(() {
         _extract = result.extract;
         _matches = result.matches;

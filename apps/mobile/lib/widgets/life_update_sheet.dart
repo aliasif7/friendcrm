@@ -94,26 +94,42 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
     super.dispose();
   }
 
+  String _userNote() {
+    final paste = _paste.text.trim();
+    if (paste.isNotEmpty) return paste;
+    final summary = _summary.text.trim();
+    if (!isPlaceholderLifeUpdateSummary(summary)) return summary;
+    return '';
+  }
+
   Future<void> _pickPhoto() async {
     final picked = await pickShareScreenshot();
     if (picked?.imageBytes == null || !mounted) return;
+    final keepUserNote = _userNote().isNotEmpty;
     setState(() {
       _imageBytes = picked!.imageBytes;
       _filledFromPhoto = false;
-      // A newly chosen photo is the source of truth; refill, then they can edit.
-      _summaryIsAuto = true;
+      // A typed comment stays the source of truth. A blank update can be filled from the photo.
+      if (!keepUserNote) _summaryIsAuto = true;
     });
     await _inferFromPhoto();
   }
 
   void _applyPhotoSuggestion(String suggested) {
-    final parsed = parseLifeUpdatePaste(suggested);
-    final shouldFillSummary = _summaryIsAuto || _summary.text.trim().isEmpty;
-    if (_paste.text.trim().isEmpty) {
+    final userNote = _userNote();
+    final chosen = preferredLifeUpdateText(
+      userText: userNote,
+      suggested: suggested,
+    );
+    final keptUserNote = userNote.isNotEmpty && chosen == userNote;
+    final parsed = parseLifeUpdatePaste(chosen);
+    final shouldFillSummary =
+        !keptUserNote && (_summaryIsAuto || _summary.text.trim().isEmpty);
+    if (_paste.text.trim().isEmpty && !keptUserNote) {
       _paste.removeListener(_syncFromPaste);
       _paste.value = TextEditingValue(
-        text: suggested,
-        selection: TextSelection.collapsed(offset: suggested.length),
+        text: chosen,
+        selection: TextSelection.collapsed(offset: chosen.length),
       );
       _paste.addListener(_syncFromPaste);
     }
@@ -125,9 +141,16 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
       _filledFromPhoto = shouldFillSummary;
     });
     if (shouldFillSummary) {
+      final summary = parsed.summary.isNotEmpty ? parsed.summary : chosen;
       _summary.value = TextEditingValue(
-        text: suggested,
-        selection: TextSelection.collapsed(offset: suggested.length),
+        text: summary,
+        selection: TextSelection.collapsed(offset: summary.length),
+      );
+    } else if (keptUserNote && isPlaceholderLifeUpdateSummary(_summary.text)) {
+      final summary = parsed.summary.isNotEmpty ? parsed.summary : chosen;
+      _summary.value = TextEditingValue(
+        text: summary,
+        selection: TextSelection.collapsed(offset: summary.length),
       );
     }
   }
@@ -140,7 +163,7 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
     try {
       final result = await context.read<ContactsState>().interpretShare(
             SharePayload(
-              text: _paste.text.trim().isEmpty ? null : _paste.text,
+              text: _userNote().isEmpty ? null : _userNote(),
               imageBytes: bytes,
               imageMediaType: 'image/jpeg',
               contactName: widget.contact.name,
@@ -189,23 +212,31 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
   }
 
   void _save() {
-    final summary = _summary.text.trim();
+    var summary = _summary.text.trim();
+    var updateType = _type;
+    var parsed = _parsed;
+    final paste = _paste.text.trim();
+    if (isPlaceholderLifeUpdateSummary(summary) && paste.isNotEmpty) {
+      parsed = parseLifeUpdatePaste(paste);
+      summary = parsed.summary;
+      updateType = parsed.updateType;
+    }
     if (summary.isEmpty) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    final source = _parsed.sourceUrl ?? extractSourceUrl(_paste.text);
+    final source = parsed.sourceUrl ?? extractSourceUrl(_paste.text);
     final bytes = _imageBytes;
     Navigator.of(context).pop(
       LifeUpdateDraft(
         parsed: ParsedLifeUpdate(
-          updateType: _type,
+          updateType: updateType,
           summary: summary,
           sourceUrl: source,
-          company: _parsed.company,
-          role: _parsed.role,
-          years: _parsed.years,
+          company: parsed.company,
+          role: parsed.role,
+          years: parsed.years,
         ),
         summary: summary,
-        updateType: _type,
+        updateType: updateType,
         sourceUrl: source,
         imageData: bytes == null || bytes.isEmpty ? null : base64Encode(bytes),
       ),

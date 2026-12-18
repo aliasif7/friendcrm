@@ -153,7 +153,7 @@ ParsedLifeUpdate parseLifeUpdatePaste(String raw) {
       place != null ||
       RegExp(
         r'\b(?:trip|travel(?:l?ing|ed)?|vacation|holiday|getaway|photo\s*dump|dump from|'
-        r'back from|visiting|flew to|flew back|in [a-z]{3,}\s+for)\b',
+        r'back from|visiting|flew to|flew back|camping|camped|went to|in [a-z]{3,}\s+for)\b',
         caseSensitive: false,
       ).hasMatch(lower);
 
@@ -241,6 +241,108 @@ ParsedLifeUpdate parseLifeUpdatePaste(String raw) {
   );
 }
 
+const _placeStopWords = <String>{
+  'a',
+  'an',
+  'the',
+  'my',
+  'our',
+  'his',
+  'her',
+  'their',
+  'with',
+  'for',
+  'and',
+  'on',
+  'this',
+  'that',
+  'last',
+  'next',
+  'yesterday',
+  'today',
+  'tomorrow',
+};
+
+String _trimTravelPlace(String place) {
+  final kept = <String>[];
+  for (final word in place.split(RegExp(r'\s+'))) {
+    if (word.isEmpty) continue;
+    if (_placeStopWords.contains(word.toLowerCase())) break;
+    kept.add(word);
+  }
+  return kept.join(' ').trim();
+}
+
+String _titleCasePlace(String place) {
+  return place.split(RegExp(r'\s+')).map((word) {
+    if (word.isEmpty) return word;
+    if (word.contains(RegExp(r'[A-Z]'))) return word;
+    return word[0].toUpperCase() + word.substring(1);
+  }).join(' ');
+}
+
+/// True when a saved or suggested summary does not say what happened.
+bool isPlaceholderLifeUpdateSummary(String? summary) {
+  final value = (summary ?? '').trim().toLowerCase();
+  if (value.isEmpty) return true;
+  const placeholders = <String>{
+    'life update',
+    'photo',
+    'a photo',
+    'posted a photo',
+    'shared a photo',
+    'posted photos',
+    'shared photos',
+    'a picture',
+    'posted a picture',
+  };
+  return placeholders.contains(value);
+}
+
+const _captionStopWords = <String>{
+  'they',
+  'them',
+  'their',
+  'went',
+  'with',
+  'from',
+  'have',
+  'been',
+  'this',
+  'that',
+  'just',
+  'about',
+  'photo',
+  'update',
+  'life',
+  'said',
+  'says',
+};
+
+Set<String> _captionFacts(String text) {
+  return text
+      .toLowerCase()
+      .split(RegExp(r'[^a-z0-9]+'))
+      .where((word) => word.length >= 4 && !_captionStopWords.contains(word))
+      .toSet();
+}
+
+/// Keep the user's comment when a photo read drops what they typed.
+String preferredLifeUpdateText({
+  required String userText,
+  required String suggested,
+}) {
+  final user = userText.trim();
+  final model = suggested.trim();
+  if (user.isEmpty) return model;
+  if (isPlaceholderLifeUpdateSummary(model)) return user;
+  final facts = _captionFacts(user);
+  if (facts.isEmpty) return model;
+  final haystack = model.toLowerCase();
+  final kept = facts.any(haystack.contains);
+  return kept ? model : user;
+}
+
 String _clip(String value, int max) {
   final cleaned = value.replaceAll(RegExp(r'\s+'), ' ').trim();
   if (cleaned.length <= max) return cleaned;
@@ -251,23 +353,23 @@ String _clip(String value, int max) {
 String? _extractTravelPlace(String body) {
   final patterns = <RegExp>[
     RegExp(
-      r'(?:dump|photos?|pics?|recap|memories)\s+from\s+([A-Z][\w&.\-]*(?:\s+[A-Z][\w&.\-]*){0,3})',
+      r'(?:dump|photos?|pics?|recap|memories)\s+from\s+([A-Za-z][\w&.\-]*(?:\s+[A-Za-z][\w&.\-]*){0,3})',
       caseSensitive: false,
     ),
     RegExp(
-      r'(?:trip|vacation|holiday|getaway|travel)\s+to\s+([A-Z][\w&.\-]*(?:\s+[A-Z][\w&.\-]*){0,3})',
+      r'(?:trip|vacation|holiday|getaway|travel)\s+to\s+([A-Za-z][\w&.\-]*(?:\s+[A-Za-z][\w&.\-]*){0,3})',
       caseSensitive: false,
     ),
     RegExp(
-      r'(?:went|flying|flew|back)\s+(?:to|from)\s+([A-Z][\w&.\-]*(?:\s+[A-Z][\w&.\-]*){0,3})',
+      r'(?:went|going|flying|flew|back)\s+(?:to|from)\s+([A-Za-z][\w&.\-]*(?:\s+[A-Za-z][\w&.\-]*){0,3})',
       caseSensitive: false,
     ),
     RegExp(
-      r'\bin\s+([A-Z][\w&.\-]*(?:\s+[A-Z][\w&.\-]*){0,2})\s+(?:for|on)\s+(?:a\s+)?(?:trip|vacation|holiday|week|month)',
+      r'\bin\s+([A-Za-z][\w&.\-]*(?:\s+[A-Za-z][\w&.\-]*){0,2})\s+(?:for|on)\s+(?:a\s+)?(?:trip|vacation|holiday|week|month)',
       caseSensitive: false,
     ),
     RegExp(
-      r'\b([A-Z][\w&.\-]*(?:\s+[A-Z][\w&.\-]*){0,2})\s+trip\b',
+      r'\b([A-Za-z][\w&.\-]*(?:\s+[A-Za-z][\w&.\-]*){0,2})\s+trip\b',
       caseSensitive: false,
     ),
   ];
@@ -284,15 +386,16 @@ String? _extractTravelPlace(String body) {
           '',
         )
         .trim();
+    place = _trimTravelPlace(place);
     if (place.length >= 2 && place.length <= 40) {
       // Avoid grabbing job-ish "at Stripe" style noise as a place.
       if (RegExp(
-        r'^(a|an|the|my|our)$',
+        r'^(a|an|the|my|our|his|her|their)$',
         caseSensitive: false,
       ).hasMatch(place)) {
         continue;
       }
-      return place;
+      return _titleCasePlace(place);
     }
   }
   return null;
