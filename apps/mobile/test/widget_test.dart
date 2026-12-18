@@ -296,8 +296,8 @@ void main() {
     });
     expect(suggestedNudge(warm), 'Connection feels steady');
     expect(warmthLabel(warm), 'Warm');
-    expect(contactStatusLabel(warm), 'In a good place');
-    expect(contactStatusLabel(upcoming), 'Hello coming up');
+    expect(contactStatusLabel(warm), 'Warm');
+    expect(contactStatusLabel(upcoming), 'Warm');
     expect(lastHelloLabel(warm), 'Not noted yet');
     expect(preferredChannelLabel('text'), 'Text');
     expect(preferredChannelLabel('email'), 'Email');

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/contact.dart';
@@ -18,25 +19,23 @@ class ContactFacts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final channel = preferredChannelLabel(contact.preferredChannel);
     final rhythm = cadenceRhythmLabel(contact.cadenceDays);
-    final nextHello = nextHelloLabel(contact);
+    final nextReminder = nextHelloLabel(contact);
     final hasIg = contact.instagramHandle?.trim().isNotEmpty == true;
     final hasLinkedIn = contact.linkedinUrl?.trim().isNotEmpty == true;
     final stayRows = <_FactSpec>[
       _FactSpec(label: 'Status', value: contactStatusLabel(contact)),
-      _FactSpec(label: 'Last hello', value: lastHelloLabel(contact)),
-      if (nextHello != null)
+      _FactSpec(label: 'Last talked', value: lastHelloLabel(contact)),
+      if (nextReminder != null)
         _FactSpec(
-          label: 'Next hello',
-          value: nextHello,
+          label: 'Next reminder',
+          value: nextReminder,
           highlight: highlightNextHello,
         ),
       _FactSpec(
         label: 'Remind me',
         value: rhythm ?? 'Whenever feels right',
       ),
-      if (channel != null) _FactSpec(label: 'Say hi by', value: channel),
     ];
 
     return Column(
@@ -50,16 +49,18 @@ class ContactFacts extends StatelessWidget {
             rows: [
               if (hasIg)
                 _FactSpec(
-                  label: 'Instagram',
                   value: '@${contact.instagramHandle!.trim()}',
+                  icon: FontAwesomeIcons.instagram,
+                  iconColor: const Color(0xFFE1306C),
                   onTap: () => _openUrl(
                     'https://www.instagram.com/${contact.instagramHandle!.trim()}/',
                   ),
                 ),
               if (hasLinkedIn)
                 _FactSpec(
-                  label: 'LinkedIn',
-                  value: 'Open profile',
+                  value: 'LinkedIn',
+                  icon: FontAwesomeIcons.linkedin,
+                  iconColor: const Color(0xFF0A66C2),
                   onTap: () => _openUrl(contact.linkedinUrl!.trim()),
                 ),
             ],
@@ -78,16 +79,20 @@ class ContactFacts extends StatelessWidget {
 
 class _FactSpec {
   const _FactSpec({
-    required this.label,
+    this.label,
     required this.value,
     this.highlight = false,
     this.onTap,
+    this.icon,
+    this.iconColor,
   });
 
-  final String label;
+  final String? label;
   final String value;
   final bool highlight;
   final VoidCallback? onTap;
+  final FaIconData? icon;
+  final Color? iconColor;
 }
 
 class _FactGroup extends StatelessWidget {
@@ -156,19 +161,27 @@ class _FactRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(13),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          SizedBox(
-            width: 104,
-            child: Text(
-              spec.label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: highlight
-                    ? theme.colorScheme.onPrimaryContainer
-                    : theme.colorScheme.onSurfaceVariant,
+          if (spec.icon != null) ...[
+            FaIcon(
+              spec.icon,
+              size: 20,
+              color: spec.iconColor ?? theme.colorScheme.onSurface,
+            ),
+            const SizedBox(width: 12),
+          ] else if (spec.label != null)
+            SizedBox(
+              width: 118,
+              child: Text(
+                spec.label!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: highlight
+                      ? theme.colorScheme.onPrimaryContainer
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
           Expanded(
             child: AnimatedDefaultTextStyle(
               duration: EmberTheme.motion,

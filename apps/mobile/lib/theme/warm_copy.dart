@@ -80,19 +80,11 @@ String warmthLabel(Contact contact) {
   }
 }
 
-/// Contact-page status, written as a full phrase instead of a bare chip.
+/// Contact-page status: Warm unless it is time to reach out.
 String contactStatusLabel(Contact contact) {
   if (contact.archivedAt != null) return 'Resting in the archive';
-  switch (warmthLabel(contact)) {
-    case 'Reach out':
-      return 'Time to say hello';
-    case 'Coming up':
-      return 'Hello coming up';
-    case 'Warm':
-      return 'In a good place';
-    default:
-      return warmthLabel(contact);
-  }
+  if (warmthLabel(contact) == 'Reach out') return 'Reach out';
+  return 'Warm';
 }
 
 String? _monthDayYear(DateTime? at) {
