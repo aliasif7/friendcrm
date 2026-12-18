@@ -149,13 +149,13 @@ class HomeBuckets {
   /// Groups that need a message now (due / overdue).
   final List<ContactGroup> dueGroups;
 
-  /// Groups due within the next 7 days.
+  /// Groups due within the next 3 days.
   final List<ContactGroup> upcomingGroups;
 
   /// Non-archived contacts (any cadence). Drives first-contact empty state.
   final int activeCount;
 
-  /// Cadenced contacts that are warm / not due within 7 days.
+  /// Cadenced contacts that are warm / not due within 3 days.
   final int okCount;
 
   /// People who need a message now, overdue first then due, by nextDueAt.

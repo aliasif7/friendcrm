@@ -108,7 +108,7 @@ function run() {
   });
   assert.ok(afterReachOut && afterReachOut.getTime() > now.getTime());
 
-  // Warmth is warm (not "upcoming") when due is within 7 days but still future
+  // Warmth is warm (not "upcoming") when due is within 3 days but still future
   const soon = new Date(now.getTime() + 3 * 86_400_000);
   assert.equal(
     computeWarmth({
@@ -129,6 +129,17 @@ function run() {
       now,
     }),
     "upcoming",
+  );
+  const later = new Date(now.getTime() + 4 * 86_400_000);
+  assert.equal(
+    homeBucket({
+      cadenceDays: 30,
+      lastContactedAt: now,
+      nextDueAt: later,
+      archivedAt: null,
+      now,
+    }),
+    "ok",
   );
 
   // Past nextDueAt but within one cadence → due (warmth + bucket)
