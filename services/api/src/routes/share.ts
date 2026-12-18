@@ -35,6 +35,7 @@ const interpretSchema = z
       .enum(["image/jpeg", "image/png", "image/webp", "image/gif"])
       .nullable()
       .optional(),
+    contactName: z.string().trim().max(200).nullable().optional(),
   })
   .refine((v) => Boolean(v.text?.trim()) || Boolean(v.imageBase64?.trim()), {
     message: "Provide text and/or imageBase64",
@@ -70,6 +71,7 @@ router.post(
       text: body.text,
       imageBase64: body.imageBase64,
       imageMediaType: body.imageMediaType,
+      contactName: body.contactName,
     });
 
     const [contacts, hints] = await Promise.all([

@@ -8,11 +8,18 @@ import '../models/contact.dart';
 
 /// Payload from Share sheet, deep link, paste, or photo picker.
 class SharePayload {
-  const SharePayload({this.text, this.imageBytes, this.imageMediaType});
+  const SharePayload({
+    this.text,
+    this.imageBytes,
+    this.imageMediaType,
+    this.contactName,
+  });
 
   final String? text;
   final Uint8List? imageBytes;
   final String? imageMediaType;
+  /// When set, vision models write the summary about this person.
+  final String? contactName;
 
   bool get isEmpty =>
       (text == null || text!.trim().isEmpty) && imageBytes == null;
@@ -172,6 +179,10 @@ Map<String, dynamic> shareInterpretBody(SharePayload payload) {
   if (bytes != null && bytes.isNotEmpty) {
     body['imageBase64'] = base64Encode(bytes);
     body['imageMediaType'] = payload.imageMediaType ?? 'image/jpeg';
+  }
+  final contactName = payload.contactName?.trim();
+  if (contactName != null && contactName.isNotEmpty) {
+    body['contactName'] = contactName;
   }
   return body;
 }
