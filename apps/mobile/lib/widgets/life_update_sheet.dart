@@ -1,24 +1,34 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/contact.dart';
+import '../services/api_client.dart';
 import '../services/life_update.dart';
+import '../services/share_ingest.dart';
+import '../state/contacts_state.dart';
 
-/// Result of the "Add an update" sheet before the message drafts open.
+/// Result of the "Add an update" sheet before save.
 class LifeUpdateDraft {
   const LifeUpdateDraft({
     required this.parsed,
     required this.summary,
     required this.updateType,
     this.sourceUrl,
+    this.imageData,
   });
 
   final ParsedLifeUpdate parsed;
   final String summary;
   final String updateType;
   final String? sourceUrl;
+  /// Base64 JPEG for an attached screenshot/photo (no data-URI prefix).
+  final String? imageData;
 }
 
-/// Paste or type a life update for [contact]. Returns null if dismissed.
+/// Paste, type, or attach a photo for [contact]. Returns null if dismissed.
 Future<LifeUpdateDraft?> showLifeUpdateSheet(
   BuildContext context, {
   required Contact contact,
@@ -46,6 +56,8 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
   ParsedLifeUpdate _parsed = parseLifeUpdatePaste('');
   String _type = 'other';
   bool _summaryIsAuto = true;
+  Uint8List? _imageBytes;
+  bool _readingPhoto = false;
 
   @override
   void initState() {
@@ -80,11 +92,67 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
     super.dispose();
   }
 
+  Future<void> _pickPhoto() async {
+    final picked = await pickShareScreenshot();
+    if (picked?.imageBytes == null || !mounted) return;
+    setState(() => _imageBytes = picked!.imageBytes);
+  }
+
+  Future<void> _suggestFromPhoto() async {
+    final bytes = _imageBytes;
+    if (bytes == null || bytes.isEmpty || _readingPhoto) return;
+    setState(() => _readingPhoto = true);
+    try {
+      final result = await context.read<ContactsState>().interpretShare(
+            SharePayload(
+              text: _paste.text.trim().isEmpty ? null : _paste.text,
+              imageBytes: bytes,
+              imageMediaType: 'image/jpeg',
+            ),
+          );
+      if (!mounted) return;
+      final suggested = result.extract.updateSummary?.trim() ?? '';
+      final parsed = parseLifeUpdatePaste(
+        suggested.isNotEmpty ? suggested : _paste.text,
+      );
+      setState(() {
+        _type = parsed.updateType;
+        _parsed = parsed;
+        _summaryIsAuto = true;
+        _readingPhoto = false;
+      });
+      if (suggested.isNotEmpty) {
+        _summary.value = TextEditingValue(
+          text: suggested,
+          selection: TextSelection.collapsed(offset: suggested.length),
+        );
+      } else if (_summaryIsAuto && parsed.summary.isNotEmpty) {
+        _summary.value = TextEditingValue(
+          text: parsed.summary,
+          selection: TextSelection.collapsed(offset: parsed.summary.length),
+        );
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _readingPhoto = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _readingPhoto = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not read that photo. Try again.')),
+      );
+    }
+  }
+
   void _save() {
     final summary = _summary.text.trim();
     if (summary.isEmpty) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final source = _parsed.sourceUrl ?? extractSourceUrl(_paste.text);
+    final bytes = _imageBytes;
     Navigator.of(context).pop(
       LifeUpdateDraft(
         parsed: ParsedLifeUpdate(
@@ -98,6 +166,7 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
         summary: summary,
         updateType: _type,
         sourceUrl: source,
+        imageData: bytes == null || bytes.isEmpty ? null : base64Encode(bytes),
       ),
     );
   }
@@ -107,7 +176,8 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
     final theme = Theme.of(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final name = widget.contact.name;
-    final canSave = _summary.text.trim().isNotEmpty;
+    final canSave = _summary.text.trim().isNotEmpty && !_readingPhoto;
+    final hasPhoto = _imageBytes != null;
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
@@ -124,8 +194,8 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Career news, a trip, or anything else — the one-line summary is what Ember keeps '
-                '(e.g. Went to Bali).',
+                'Career news, a trip, or anything else — paste text, or attach a '
+                'screenshot/photo from their post.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -142,6 +212,49 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
                   hintText: 'Jordan started a new position as PM at Stripe',
                 ),
               ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _readingPhoto ? null : _pickPhoto,
+                    icon: const Icon(Icons.image_outlined),
+                    label: Text(hasPhoto ? 'Change photo' : 'Add photo'),
+                  ),
+                  if (hasPhoto)
+                    TextButton(
+                      onPressed: _readingPhoto
+                          ? null
+                          : () => setState(() => _imageBytes = null),
+                      child: const Text('Clear photo'),
+                    ),
+                  if (hasPhoto)
+                    OutlinedButton.icon(
+                      onPressed: _readingPhoto ? null : _suggestFromPhoto,
+                      icon: _readingPhoto
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.auto_awesome_outlined),
+                      label: Text(
+                        _readingPhoto ? 'Reading…' : 'Suggest from photo',
+                      ),
+                    ),
+                ],
+              ),
+              if (hasPhoto) ...[
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 10,
+                    child: Image.memory(_imageBytes!, fit: BoxFit.cover),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               Text('What kind of news?', style: theme.textTheme.labelLarge),
               const SizedBox(height: 8),
