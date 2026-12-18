@@ -27,28 +27,27 @@ class LifeUpdatesSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text('Updates', style: theme.textTheme.titleMedium),
-            ),
-            if (canAdd)
-              TextButton.icon(
-                onPressed: onAdd,
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add'),
-              ),
-          ],
-        ),
+        Text('Updates', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 4),
         Text(
           'News you saved — typed in, or shared from LinkedIn or Instagram.',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
+        if (canAdd) ...[
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: onAdd,
+            icon: const Icon(Icons.add),
+            label: Text(
+              updates.isEmpty ? 'Add an update' : 'Add another update',
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         if (updates.isEmpty)
-          _EmptyUpdates(onAdd: canAdd ? onAdd : null)
+          const _EmptyUpdates()
         else
           ...updates.map(
             (e) => Padding(
@@ -62,9 +61,7 @@ class LifeUpdatesSection extends StatelessWidget {
 }
 
 class _EmptyUpdates extends StatelessWidget {
-  const _EmptyUpdates({this.onAdd});
-
-  final VoidCallback? onAdd;
+  const _EmptyUpdates();
 
   @override
   Widget build(BuildContext context) {
@@ -84,19 +81,11 @@ class _EmptyUpdates extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Log a status change here, or share a LinkedIn / Instagram post into Ember.',
+            'Log a status change with the button above, or share a LinkedIn / Instagram post into Ember.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          if (onAdd != null) ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: onAdd,
-              icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-              label: const Text('Add an update'),
-            ),
-          ],
         ],
       ),
     );
