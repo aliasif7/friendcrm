@@ -14,11 +14,13 @@ class LifeUpdatesSection extends StatelessWidget {
     super.key,
     required this.events,
     required this.onAdd,
+    this.onDelete,
     this.canAdd = true,
   });
 
   final List<ReachOutEvent> events;
   final VoidCallback onAdd;
+  final ValueChanged<ReachOutEvent>? onDelete;
   final bool canAdd;
 
   @override
@@ -55,7 +57,10 @@ class LifeUpdatesSection extends StatelessWidget {
           ...updates.map(
             (e) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: _UpdateTile(event: e),
+              child: _UpdateTile(
+                event: e,
+                onDelete: onDelete == null ? null : () => onDelete!(e),
+              ),
             ),
           ),
       ],
@@ -96,9 +101,10 @@ class _EmptyUpdates extends StatelessWidget {
 }
 
 class _UpdateTile extends StatelessWidget {
-  const _UpdateTile({required this.event});
+  const _UpdateTile({required this.event, this.onDelete});
 
   final ReachOutEvent event;
+  final VoidCallback? onDelete;
 
   Future<void> _openSource() async {
     final raw = event.sourceUrl?.trim();
@@ -212,6 +218,17 @@ class _UpdateTile extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onDelete != null)
+                IconButton(
+                  key: ValueKey('delete-update-${event.id}'),
+                  tooltip: 'Delete update',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onDelete,
+                  icon: Icon(
+                    Icons.delete_outline,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
             ],
           ),
         ),

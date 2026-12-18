@@ -296,6 +296,56 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
     }
   }
 
+  Future<void> _deleteLifeUpdate(ReachOutEvent event) async {
+    final summary = event.note?.trim();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete this update?'),
+        content: Text(
+          summary == null || summary.isEmpty
+              ? 'This removes it from their timeline. This cannot be undone.'
+              : '“$summary” will be removed from their timeline. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              'Delete',
+              style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await context.read<ContactsState>().deleteLifeUpdate(
+            widget.contactId,
+            event.id,
+          );
+      await _reload(quiet: true);
+      if (!mounted) return;
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Update deleted.')),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not delete that update. $e')),
+      );
+    }
+  }
+
   Future<void> _archiveToggle() async {
     final c = _contact!;
     final contacts = context.read<ContactsState>();
@@ -588,6 +638,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                       LifeUpdatesSection(
                         events: _history,
                         onAdd: _addLifeUpdate,
+                        onDelete: _deleteLifeUpdate,
                         canAdd: !c.isArchived,
                       ),
                       const SizedBox(height: 20),

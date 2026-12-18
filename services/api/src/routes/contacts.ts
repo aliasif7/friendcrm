@@ -497,6 +497,39 @@ router.post(
 );
 
 /**
+ * Delete one life update from a contact's timeline.
+ * Does not change cadence, lastContactedAt, or other timeline events.
+ */
+router.delete(
+  "/:id/life-updates/:eventId",
+  asyncHandler(async (req, res) => {
+    const userId = (req as AuthedRequest).userId;
+    const contactId = paramId(req);
+    const eventId = String(req.params.eventId ?? "");
+    if (!eventId) throw new AppError(400, "bad_request", "Missing event id");
+
+    const existing = await prisma.contact.findFirst({
+      where: { id: contactId, userId },
+      select: { id: true },
+    });
+    if (!existing) throw new AppError(404, "not_found", "Contact not found");
+
+    const event = await prisma.reachOutEvent.findFirst({
+      where: {
+        id: eventId,
+        userId,
+        contactId: existing.id,
+        kind: "life_update",
+      },
+    });
+    if (!event) throw new AppError(404, "not_found", "Update not found");
+
+    await prisma.reachOutEvent.delete({ where: { id: event.id } });
+    return res.status(204).send();
+  }),
+);
+
+/**
  * Defer the next nudge (PRD §8.4).
  * Advances nextDueAt only — never lastContactedAt.
  * Records a kind=snooze timeline event so the chart can show defer ≠ hello.
