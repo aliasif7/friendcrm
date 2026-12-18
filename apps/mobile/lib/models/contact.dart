@@ -100,7 +100,7 @@ class ReachOutEvent {
   final DateTime contactedAt;
   final String? note;
   final int? snoozeDays;
-  /// For life_update: new_job | promotion | anniversary | birthday | other.
+  /// For life_update: new_job | promotion | anniversary | birthday | travel | other.
   final String? updateType;
   final String? sourceUrl;
 

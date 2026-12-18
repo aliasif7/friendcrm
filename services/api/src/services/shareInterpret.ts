@@ -41,6 +41,8 @@ async function callClaudeJson(content: AnthropicContent[]): Promise<ShareExtract
     "instagramHandle = username without @ when this is Instagram (or null).",
     "linkedinUrl = linkedin.com/in/... when LinkedIn (or null).",
     "updateSummary = one short plain sentence of what happened.",
+    "For Instagram photo dumps / trips, prefer a concrete life moment (e.g. Went to Bali), not just 'posted photos'.",
+    "Career news, travel, moves, and other life moments are all valid.",
     "No markdown. No em dashes.",
   ].join(" ");
 

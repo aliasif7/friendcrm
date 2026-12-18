@@ -72,4 +72,45 @@ void main() {
     expect(options[1].body.toLowerCase(), contains('birthday'));
     expect(options[1].body, contains('Alex'));
   });
+
+  test('parseLifeUpdatePaste detects travel dump as Went to place', () {
+    final parsed = parseLifeUpdatePaste(
+      'photo dump from Bali trip https://www.instagram.com/p/xyz/',
+    );
+    expect(parsed.updateType, 'travel');
+    expect(parsed.summary, 'Went to Bali');
+    expect(parsed.sourceUrl, contains('instagram.com'));
+  });
+
+  test('parseLifeUpdatePaste freeform other keeps the typed moment', () {
+    final parsed = parseLifeUpdatePaste('Adopted a puppy named Mochi');
+    expect(parsed.updateType, 'other');
+    expect(parsed.summary, 'Adopted a puppy named Mochi');
+    expect(lifeUpdateTypeLabel('other'), 'Something else');
+    expect(lifeUpdateTypeLabel('travel'), 'Travel');
+  });
+
+  test('lifeUpdateSourceFromUrl tags LinkedIn, Instagram, and manual', () {
+    expect(
+      lifeUpdateSourceFromUrl('https://www.linkedin.com/posts/abc'),
+      LifeUpdateSource.linkedin,
+    );
+    expect(
+      lifeUpdateSourceFromUrl('https://www.instagram.com/p/xyz/'),
+      LifeUpdateSource.instagram,
+    );
+    expect(
+      lifeUpdateSourceFromUrl('https://www.instagram.com/sam/'),
+      LifeUpdateSource.instagram,
+    );
+    expect(lifeUpdateSourceFromUrl(null), LifeUpdateSource.manual);
+    expect(lifeUpdateSourceFromUrl(''), LifeUpdateSource.manual);
+    expect(
+      lifeUpdateSourceFromUrl('https://example.com/post'),
+      LifeUpdateSource.manual,
+    );
+    expect(lifeUpdateSourceLabel(LifeUpdateSource.linkedin), 'LinkedIn');
+    expect(lifeUpdateSourceLabel(LifeUpdateSource.instagram), 'Instagram');
+    expect(lifeUpdateSourceLabel(LifeUpdateSource.manual), 'Manual');
+  });
 }

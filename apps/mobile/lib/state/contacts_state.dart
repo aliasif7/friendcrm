@@ -291,7 +291,7 @@ class ContactsState extends ChangeNotifier {
         'updateType': updateType,
         if (company != null && company.isNotEmpty) 'company': company,
         if (role != null && role.isNotEmpty) 'role': role,
-        ?'years': years,
+        'years': ?years,
       },
     );
     final source = json['source'] as String? ?? 'template';

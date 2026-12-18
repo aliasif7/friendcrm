@@ -1,12 +1,13 @@
 import '../models/contact.dart';
 import 'reach_out_texts.dart';
 
-/// Supported life-update kinds for LinkedIn Phase 1 (manual paste).
+/// Life-update kinds: career, travel, and freeform moments (Instagram dumps, etc.).
 const lifeUpdateTypes = <String>[
   'new_job',
   'promotion',
   'anniversary',
   'birthday',
+  'travel',
   'other',
 ];
 
@@ -20,8 +21,36 @@ String lifeUpdateTypeLabel(String type) {
       return 'Work anniversary';
     case 'birthday':
       return 'Birthday';
+    case 'travel':
+      return 'Travel';
+    case 'other':
+      return 'Something else';
     default:
       return 'Life update';
+  }
+}
+
+/// Where a life update came from — used on the contact view timeline.
+enum LifeUpdateSource { manual, linkedin, instagram }
+
+/// Infer source from the stored [sourceUrl] (LinkedIn / Instagram / typed).
+LifeUpdateSource lifeUpdateSourceFromUrl(String? sourceUrl) {
+  final u = (sourceUrl ?? '').trim().toLowerCase();
+  if (u.contains('linkedin.com')) return LifeUpdateSource.linkedin;
+  if (u.contains('instagram.com') || u.contains('instagr.am')) {
+    return LifeUpdateSource.instagram;
+  }
+  return LifeUpdateSource.manual;
+}
+
+String lifeUpdateSourceLabel(LifeUpdateSource source) {
+  switch (source) {
+    case LifeUpdateSource.linkedin:
+      return 'LinkedIn';
+    case LifeUpdateSource.instagram:
+      return 'Instagram';
+    case LifeUpdateSource.manual:
+      return 'Manual';
   }
 }
 
@@ -102,6 +131,15 @@ ParsedLifeUpdate parseLifeUpdatePaste(String raw) {
   ).firstMatch(body);
   company ??= atCompany?.group(1)?.trim();
 
+  final place = _extractTravelPlace(body);
+
+  final looksLikeTravel = place != null ||
+      RegExp(
+        r'\b(?:trip|travel(?:l?ing|ed)?|vacation|holiday|getaway|photo\s*dump|dump from|'
+        r'back from|visiting|flew to|flew back|in [a-z]{3,}\s+for)\b',
+        caseSensitive: false,
+      ).hasMatch(lower);
+
   String updateType;
   if (RegExp(r'\bbirthday\b|\bhappy birthday\b|\bbday\b', caseSensitive: false)
       .hasMatch(lower)) {
@@ -114,8 +152,11 @@ ParsedLifeUpdate parseLifeUpdatePaste(String raw) {
     caseSensitive: false,
   ).hasMatch(lower)) {
     updateType = 'promotion';
+  } else if (looksLikeTravel) {
+    // Before new_job: "started my Bali trip" must not become a job update.
+    updateType = 'travel';
   } else if (RegExp(
-    r'\bnew (?:job|role|position)\b|\bstarted\b|\bjoined\b|\bnow at\b',
+    r'\bnew (?:job|role|position)\b|\bstarted (?:a new )?(?:position|role|job)\b|\bjoined\b|\bnow at\b',
     caseSensitive: false,
   ).hasMatch(lower)) {
     updateType = 'new_job';
@@ -157,7 +198,14 @@ ParsedLifeUpdate parseLifeUpdatePaste(String raw) {
       } else {
         summary = body.isEmpty ? 'New job' : _clip(body, 120);
       }
+    case 'travel':
+      if (place != null) {
+        summary = 'Went to $place';
+      } else {
+        summary = body.isEmpty ? 'Travel' : _clip(body, 120);
+      }
     default:
+      // Freeform life moment — keep the user's words (Instagram dumps, etc.).
       summary = body.isEmpty ? 'Life update' : _clip(body, 120);
   }
 
@@ -175,6 +223,51 @@ String _clip(String value, int max) {
   final cleaned = value.replaceAll(RegExp(r'\s+'), ' ').trim();
   if (cleaned.length <= max) return cleaned;
   return '${cleaned.substring(0, max - 1).trimRight()}…';
+}
+
+/// Best-effort place from travel-ish paste ("Bali trip", "dump from Bali", "in Japan").
+String? _extractTravelPlace(String body) {
+  final patterns = <RegExp>[
+    RegExp(
+      r'(?:dump|photos?|pics?|recap|memories)\s+from\s+([A-Z][\w&.\-]*(?:\s+[A-Z][\w&.\-]*){0,3})',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'(?:trip|vacation|holiday|getaway|travel)\s+to\s+([A-Z][\w&.\-]*(?:\s+[A-Z][\w&.\-]*){0,3})',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'(?:went|flying|flew|back)\s+(?:to|from)\s+([A-Z][\w&.\-]*(?:\s+[A-Z][\w&.\-]*){0,3})',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'\bin\s+([A-Z][\w&.\-]*(?:\s+[A-Z][\w&.\-]*){0,2})\s+(?:for|on)\s+(?:a\s+)?(?:trip|vacation|holiday|week|month)',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'\b([A-Z][\w&.\-]*(?:\s+[A-Z][\w&.\-]*){0,2})\s+trip\b',
+      caseSensitive: false,
+    ),
+  ];
+  for (final pattern in patterns) {
+    final match = pattern.firstMatch(body);
+    var place = match?.group(1)?.trim().replaceAll(RegExp(r'[.!,;:]+$'), '');
+    if (place == null) continue;
+    place = place
+        .replaceAll(
+          RegExp(r'\s+(?:trip|vacation|holiday|getaway|travel)$', caseSensitive: false),
+          '',
+        )
+        .trim();
+    if (place.length >= 2 && place.length <= 40) {
+      // Avoid grabbing job-ish "at Stripe" style noise as a place.
+      if (RegExp(r'^(a|an|the|my|our)$', caseSensitive: false).hasMatch(place)) {
+        continue;
+      }
+      return place;
+    }
+  }
+  return null;
 }
 
 ReachOutTextOption beenAMinuteDraft(Contact contact) {
@@ -196,6 +289,13 @@ String _updateLabel(ParsedLifeUpdate update) {
       return update.years != null ? '${update.years} years' : 'Anniversary';
     case 'birthday':
       return 'Birthday';
+    case 'travel': {
+      final s = update.summary.trim();
+      if (s.toLowerCase().startsWith('went to ') && s.length > 8) {
+        return s.substring(8).trim();
+      }
+      return s.isEmpty ? 'Travel' : (s.length <= 28 ? s : '${s.substring(0, 27).trimRight()}…');
+    }
     default:
       final s = update.summary.trim();
       if (s.isEmpty) return 'Your update';
@@ -285,13 +385,30 @@ List<ReachOutTextOption> buildLifeUpdateTexts(
           body: 'Hey $first, saw the $detail news. Want to catch up soon and tell me about it?',
         ),
       ];
+    case 'travel':
+      final snippet = update.summary;
+      tied = [
+        ReachOutTextOption(
+          id: 'travel_saw',
+          label: label,
+          body:
+              'Hey $first! Just saw your trip ($snippet). Looks amazing. Would love to hear the highlights.',
+        ),
+        ReachOutTextOption(
+          id: 'travel_catchup',
+          label: 'Ask about it',
+          body: note == null
+              ? 'Hey $first, saw you were traveling ($snippet). Coffee soon so I can hear about it?'
+              : 'Hey $first, saw you were traveling ($snippet). Still smiling about $note. Catch up soon?',
+        ),
+      ];
     default:
       final snippet = update.summary;
       tied = [
         ReachOutTextOption(
           id: 'other_saw',
           label: label,
-          body: 'Hey $first! Just saw your update ($snippet). Congrats, would love to hear more.',
+          body: 'Hey $first! Just saw your update ($snippet). Would love to hear more.',
         ),
         ReachOutTextOption(
           id: 'other_catchup',

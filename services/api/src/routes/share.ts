@@ -23,6 +23,7 @@ const lifeUpdateTypeEnum = z.enum([
   "promotion",
   "anniversary",
   "birthday",
+  "travel",
   "other",
 ]);
 
