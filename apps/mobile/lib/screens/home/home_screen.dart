@@ -246,15 +246,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       : ListView(
                           children: [
                             if (reachOut.isNotEmpty) ...[
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                                child: Text(
-                                  'Message these people first — gold glow means a hello is due.',
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                      ),
-                                ),
-                              ),
                               _Section(
                                 title: homeSectionTitle('reach_out'),
                                 contacts: reachOut,
