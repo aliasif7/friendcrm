@@ -13,6 +13,7 @@ function run() {
   assert.equal(CADENCE_PRESETS.biweekly, 14);
   assert.equal(CADENCE_PRESETS.monthly, 30);
   assert.equal(CADENCE_PRESETS.quarterly, 90);
+  assert.equal(CADENCE_PRESETS.semiannual, 180);
 
   const dueNow = computeNextDueAt({
     cadenceDays: 30,

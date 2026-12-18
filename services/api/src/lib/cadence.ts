@@ -35,6 +35,7 @@ export const CADENCE_PRESETS = {
   biweekly: 14,
   monthly: 30,
   quarterly: 90,
+  semiannual: 180,
 } as const;
 
 export type CadencePreset = keyof typeof CADENCE_PRESETS;

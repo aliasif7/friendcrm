@@ -180,7 +180,7 @@ void main() {
     expect(matches.last.alreadyInEmber, isFalse);
   });
 
-  test('emberBodyFromDeviceContact defaults to monthly cadence', () {
+  test('emberBodyFromDeviceContact defaults to a six-month cadence', () {
     final body = emberBodyFromDeviceContact(
       const DeviceContactCandidate(
         id: 'd1',
@@ -195,7 +195,7 @@ void main() {
     expect(body['phone'], '555-123-4567');
     expect(body['email'], 'jordan@example.com');
     expect(body['preferredChannel'], 'text');
-    expect(body['cadenceDays'], 30);
+    expect(body['cadenceDays'], 180);
   });
 
   test('rememberImported prevents duplicate spam in one batch', () {

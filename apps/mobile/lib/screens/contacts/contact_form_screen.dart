@@ -36,7 +36,7 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
   final _customDays = TextEditingController();
 
   String? _channel;
-  String _cadencePreset = 'monthly';
+  String _cadencePreset = kDefaultContactCadencePreset;
   DateTime? _lastContactedAt;
   String? _photoData;
   bool _photoCleared = false;

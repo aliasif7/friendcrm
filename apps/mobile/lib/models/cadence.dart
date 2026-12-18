@@ -7,7 +7,12 @@ const Map<String, int> kCadencePresets = {
   'biweekly': 14,
   'monthly': 30,
   'quarterly': 90,
+  'semiannual': 180,
 };
+
+/// New people start on a six-month hello rhythm.
+const String kDefaultContactCadencePreset = 'semiannual';
+const int kDefaultContactCadenceDays = 180;
 
 /// Warmth values returned by the API (PRD §7.4). Not a Home section label.
 const Set<String> kWarmthStatuses = {

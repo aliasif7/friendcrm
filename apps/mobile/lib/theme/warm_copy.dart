@@ -130,6 +130,8 @@ String? cadenceRhythmLabel(int? days) {
       return 'Monthly';
     case 90:
       return 'Quarterly';
+    case 180:
+      return 'Every 6 months';
     default:
       return 'Every $days days';
   }
