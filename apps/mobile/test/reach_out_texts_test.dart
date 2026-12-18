@@ -62,18 +62,23 @@ void main() {
     expect(options.first.body.toLowerCase(), contains('meaning to say hi'));
   });
 
-  test('short howYouKnowThem can personalize an option', () {
+  test('saved labels are not pasted into a text', () {
     final options = buildReachOutTexts(
       _contact(
-        howYouKnowThem: 'college',
-        lastContactedAt: DateTime.utc(2026, 12, 1),
+        name: 'Zahra Rehman',
+        howYouKnowThem: 'From your phone',
+        notes: 'college',
+        warmth: 'never',
+        homeBucket: 'overdue',
+        lastContactedAt: null,
       ),
-      now: DateTime.utc(2026, 12, 16),
     );
-    expect(
-      options.any((o) => o.id == 'context' && o.body.contains('college')),
-      isTrue,
-    );
+    expect(options, isNotEmpty);
+    for (final option in options) {
+      expect(option.body.toLowerCase(), isNot(contains('from your phone')));
+      expect(option.body.toLowerCase(), isNot(contains('college')));
+      expect(option.body.toLowerCase(), isNot(contains('still smiling')));
+    }
   });
 
   test('sanitizePhoneForSms keeps digits and a leading plus', () {

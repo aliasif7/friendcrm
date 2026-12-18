@@ -8,6 +8,7 @@ import '../../services/api_client.dart';
 import '../../state/contacts_state.dart';
 import '../../theme/ember_theme.dart';
 import '../../theme/warm_copy.dart';
+import '../../services/reach_out_texts.dart';
 import '../../services/sms_launcher.dart';
 import '../../widgets/contact_tile.dart';
 import '../../widgets/ember_loader.dart';
@@ -24,6 +25,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  bool _preparingReachOut = false;
+
   @override
   void initState() {
     super.initState();
@@ -33,7 +36,24 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _quickReachedOut(Contact contact) async {
-    final result = await showReachOutTextSheet(context, contact: contact);
+    if (_preparingReachOut) return;
+    setState(() => _preparingReachOut = true);
+    List<ReachOutTextOption>? options;
+    try {
+      options = await showDialog<List<ReachOutTextOption>>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _ReachOutDraftWait(contactId: contact.id),
+      );
+    } finally {
+      if (mounted) setState(() => _preparingReachOut = false);
+    }
+    if (!mounted) return;
+    final result = await showReachOutTextSheet(
+      context,
+      contact: contact,
+      options: options,
+    );
     if (!mounted) return;
     if (result.action == ReachOutTextAction.dismissed) return;
 
@@ -371,6 +391,44 @@ class _GroupSection extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Waits for reach-out drafts, then closes with whatever the API returned.
+class _ReachOutDraftWait extends StatefulWidget {
+  const _ReachOutDraftWait({required this.contactId});
+
+  final String contactId;
+
+  @override
+  State<_ReachOutDraftWait> createState() => _ReachOutDraftWaitState();
+}
+
+class _ReachOutDraftWaitState extends State<_ReachOutDraftWait> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    List<ReachOutTextOption>? options;
+    try {
+      final drafts =
+          await context.read<ContactsState>().fetchReachOutDrafts(widget.contactId);
+      if (drafts.options.isNotEmpty) options = drafts.options;
+    } catch (_) {
+      // The sheet falls back to on-device templates.
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(options);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: EmberLoader(size: 56, label: 'Writing a few texts…'),
     );
   }
 }

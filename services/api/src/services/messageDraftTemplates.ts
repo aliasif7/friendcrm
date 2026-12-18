@@ -123,15 +123,37 @@ export function spokenUpdateMention(summary: string): string {
   return `your ${lower}`;
 }
 
-function personalNote(contact: Contact): string | null {
-  const pick = (raw: string | null | undefined) => {
-    if (!raw) return null;
-    const cleaned = raw.replace(/\s+/g, " ").trim();
-    if (!cleaned || cleaned.length > 40) return null;
-    if (cleaned.includes("@") || cleaned.includes("http")) return null;
-    return cleaned;
+const PLACEHOLDER_CONTEXT = new Set([
+  "from your phone",
+  "imported from contacts",
+  "imported from phone",
+  "phone contact",
+  "from contacts",
+]);
+
+function cleanContext(raw: string | null | undefined, max = 180): string | null {
+  if (!raw) return null;
+  const cleaned = raw.replace(/\s+/g, " ").trim();
+  if (!cleaned) return null;
+  if (PLACEHOLDER_CONTEXT.has(cleaned.toLowerCase())) return null;
+  if (cleaned.includes("@") || /https?:\/\//i.test(cleaned)) return null;
+  return cleaned.length > max ? cleaned.slice(0, max).trim() : cleaned;
+}
+
+/** Private background for the model. Import placeholders are omitted. */
+export function draftContextForPrompt(contact: Contact): {
+  howYouKnowThem: string | null;
+  notes: string | null;
+} {
+  return {
+    howYouKnowThem: cleanContext(contact.howYouKnowThem),
+    notes: cleanContext(contact.notes),
   };
-  return pick(contact.howYouKnowThem) || pick(contact.notes);
+}
+
+export function personalNoteForPrompt(contact: Contact): string | null {
+  const context = draftContextForPrompt(contact);
+  return context.howYouKnowThem || context.notes;
 }
 
 /** Always-on default: generic check-in, not tied to the life update. */
@@ -167,7 +189,6 @@ function updateTiedDrafts(
   update: LifeUpdateDraftInput,
 ): MessageDraftOption[] {
   const first = firstNameOf(contact.name);
-  const note = personalNote(contact);
   const company = update.company?.trim() || null;
   const role = update.role?.trim() || null;
   const years = update.years ?? null;
@@ -179,9 +200,7 @@ function updateTiedDrafts(
         {
           id: "bday_warm",
           label,
-          body: note
-            ? `Happy birthday ${first}! Hope you're doing something fun today. Miss our ${note} energy.`
-            : `Happy birthday ${first}! Hope you're doing something fun today. We're overdue for a catch-up.`,
+          body: `Happy birthday ${first}! Hope you're doing something fun today. We're overdue for a catch-up.`,
         },
         {
           id: "bday_short",
@@ -201,9 +220,7 @@ function updateTiedDrafts(
         {
           id: "anniv_catchup",
           label: "Anniversary catch-up",
-          body: note
-            ? `Hey ${first}, congrats on ${yearsBit}${atBit}. Still think about ${note}. Coffee soon to celebrate?`
-            : `Hey ${first}, congrats on ${yearsBit}${atBit}. Coffee soon to celebrate?`,
+          body: `Hey ${first}, congrats on ${yearsBit}${atBit}. Coffee soon to celebrate?`,
         },
       ];
     }
@@ -214,9 +231,7 @@ function updateTiedDrafts(
         {
           id: "promo_congrats",
           label,
-          body: note
-            ? `Hey ${first}, just saw the news about ${roleBit}${atBit}. Congrats, well deserved. You were great at ${note}. Coffee soon?`
-            : `Hey ${first}, just saw the news about ${roleBit}${atBit}. Congrats, well deserved. Coffee soon?`,
+          body: `Hey ${first}, just saw the news about ${roleBit}${atBit}. Congrats, well deserved. Coffee soon?`,
         },
         {
           id: "promo_proud",
@@ -232,9 +247,7 @@ function updateTiedDrafts(
         {
           id: "job_congrats",
           label,
-          body: note
-            ? `Hey ${first}! Just saw you're at ${detail} now, huge congrats. Still into ${note}? Would love to hear how it's going.`
-            : `Hey ${first}! Just saw you're at ${detail} now, huge congrats. Would love to hear how it's going.`,
+          body: `Hey ${first}! Just saw you're at ${detail} now, huge congrats. Would love to hear how it's going.`,
         },
         {
           id: "job_catchup",
@@ -254,9 +267,7 @@ function updateTiedDrafts(
         {
           id: "travel_catchup",
           label: "Ask about it",
-          body: note
-            ? `Hey ${first}, I saw ${mention}. Still smiling about ${note}. Catch up soon?`
-            : `Hey ${first}, I saw ${mention}. Coffee soon so I can hear about it?`,
+          body: `Hey ${first}, I saw ${mention}. Coffee soon so I can hear about it?`,
         },
       ];
     }
@@ -271,9 +282,7 @@ function updateTiedDrafts(
         {
           id: "other_catchup",
           label: "Ask about it",
-          body: note
-            ? `Hey ${first}, I saw ${mention}. Still smiling about ${note}. Catch up soon?`
-            : `Hey ${first}, I saw ${mention}. Free to catch up soon?`,
+          body: `Hey ${first}, I saw ${mention}. Free to catch up soon?`,
         },
       ];
     }
@@ -310,7 +319,8 @@ export function mergeWithBeenAMinute(
       return (
         !body.includes("been a minute") &&
         o.body.trim().length > 0 &&
-        !draftLooksUnnatural(o.body, update.summary)
+        !draftLooksUnnatural(o.body, update.summary) &&
+        !draftMentionsPrivateContext(o.body, contact)
       );
     })
     .slice(0, 2)
@@ -344,6 +354,85 @@ export function draftLooksUnnatural(body: string, summary: string): boolean {
   return false;
 }
 
+/** True when a draft pastes app metadata or a label that does not belong in a text. */
+export function draftMentionsPrivateContext(
+  body: string,
+  contact: Contact,
+): boolean {
+  const lower = body.toLowerCase();
+  if (lower.includes("from your phone")) return true;
+  if (lower.includes("imported from")) return true;
+  const how = contact.howYouKnowThem?.replace(/\s+/g, " ").trim().toLowerCase();
+  if (how && PLACEHOLDER_CONTEXT.has(how) && lower.includes(how)) return true;
+  return false;
+}
+
+/** Fallback reach-out texts. Generic on purpose: never paste saved labels. */
+export function templateReachOutDrafts(contact: Contact): MessageDraftOption[] {
+  const first = firstNameOf(contact.name);
+  const neverTalked = !contact.lastContactedAt;
+  const options: MessageDraftOption[] = [
+    neverTalked
+      ? {
+          id: "reconnect",
+          label: "Reconnect",
+          body: `Hey ${first}! Been meaning to say hi. How have you been?`,
+        }
+      : {
+          id: "check_in",
+          label: "Check in",
+          body: `Hey ${first}! Just thinking of you. How's it going?`,
+        },
+    {
+      id: "catch_up",
+      label: "Catch up",
+      body: `Hi ${first}, would love to catch up when you have a sec. Free anytime soon?`,
+    },
+    {
+      id: "coffee",
+      label: "Hang out",
+      body: `Hey ${first}, want to grab time soon? No rush, just missed chatting.`,
+    },
+  ];
+  return options;
+}
+
+export function buildReachOutDraftPrompt(contact: Contact): string {
+  const context = draftContextForPrompt(contact);
+  const last = contact.lastContactedAt
+    ? contact.lastContactedAt.toISOString().slice(0, 10)
+    : "never noted";
+  return `Write exactly 3 short SMS texts the user could send to a friend they want to stay close with.
+
+Friend name: ${contact.name}
+Last conversation noted: ${last}
+How they know them: ${context.howYouKnowThem || "(none)"}
+Notes: ${context.notes || "(none)"}
+
+Rules:
+- Write ordinary spoken sentences a person would actually send
+- Warm, casual, short: 1 to 2 sentences each
+- Read each draft back. If it would confuse the friend or does not make sense, rewrite it
+- Make the 3 drafts feel a little different: one easy hello, one catch-up, one light plan
+- How-they-know-them and notes are private background. Mention a detail only if a friend would naturally say it out loud
+- Never paste a saved label into a sentence. "Still smiling about From your phone" is wrong
+- Never mention how the contact was saved, imported, reminders, or the app
+- If there is no real shared detail, keep the text general and friendly
+- No corporate tone, no "I hope this message finds you well", no em dashes
+- Label should be a short human phrase such as "Reconnect", "Catch up", or "Hang out"
+
+Good:
+- "Hey Zahra! Been meaning to say hi. How have you been?"
+- "Hey Zahra, want to grab time soon? No rush."
+
+Bad:
+- "Hey Zahra! Still smiling about From your phone. Want to catch up soon?"
+- "Hey Zahra, still into Old coworker from Acme?"
+
+Return ONLY valid JSON of the form:
+{"options":[{"label":"...","body":"..."},{"label":"...","body":"..."},{"label":"...","body":"..."}]}`;
+}
+
 function friendlyDraftLabel(label: string | undefined, fallback: string): string {
   const trimmed = (label ?? "").trim();
   if (!trimmed) return fallback;
@@ -351,15 +440,11 @@ function friendlyDraftLabel(label: string | undefined, fallback: string): string
   return trimmed.slice(0, 40);
 }
 
-export function personalNoteForPrompt(contact: Contact): string | null {
-  return personalNote(contact);
-}
-
 export function buildMessageDraftPrompt(
   contact: Contact,
   update: LifeUpdateDraftInput,
 ): string {
-  const note = personalNoteForPrompt(contact);
+  const context = draftContextForPrompt(contact);
   return `Write exactly 2 short SMS texts about a life update the user just logged for a friend.
 We already add a separate generic "it's been a minute" hello. Do NOT write that.
 
@@ -369,18 +454,21 @@ Update summary: ${update.summary}
 ${update.role ? `Role: ${update.role}` : ""}
 ${update.company ? `Company: ${update.company}` : ""}
 ${update.years != null ? `Years: ${update.years}` : ""}
-How they know them / notes: ${note || "(none)"}
+How they know them: ${context.howYouKnowThem || "(none)"}
+Notes: ${context.notes || "(none)"}
 
 Rules:
 - Write ordinary spoken sentences a person would actually send, as if texting this friend
 - Warm, specific, casual, short: 1 to 3 sentences each
+- Read each draft back. If a sentence would sound strange or confusing to the friend, rewrite it
 - EVERY message MUST mention this update in natural speech (role, company, years, birthday, or what happened) so it is obvious why this draft exists
 - Speak TO the friend in second person ("you", "your"). If the summary is written in third person, rewrite it. Example: "Broke her nail and then fixed it" becomes "you broke your nail and then fixed it"
 - NEVER paste the raw update in parentheses
 - NEVER use stiff lead-ins like "saw this:", "Just saw your update (", or a quoted fragment of the note
 - NEVER clip the update into a fragment or add an ellipsis
 - Label should be a short human phrase (e.g. "About Stripe", "Birthday", "Your update", "Ask about it"), never a truncated copy of the summary
-- Optionally weave in one personal detail from notes when present
+- How-they-know-them and notes are private background. Mention a detail only if it sounds natural in a text. Never paste a saved label into a sentence
+- Never mention how the contact was saved, imported, or "from your phone"
 - No corporate tone, no "I hope this message finds you well", no em dashes
 - No generic "been a minute" / "how have you been" only messages
 - End with a light optional hook (question or catch-up), never pressure
@@ -392,6 +480,7 @@ Good:
 Bad:
 - "Hey Aeshnah! Just saw your update (Broke her nail and then fixed it). Would love to hear more."
 - "Hey Aeshnah, saw this: Broke her nail and then fixed it. Still smiling about hinge. Catch up soon?"
+- "Hey Aeshnah! Still smiling about From your phone. Want to catch up soon?"
 
 Return ONLY valid JSON of the form:
 {"options":[{"label":"...","body":"..."},{"label":"...","body":"..."}]}`;

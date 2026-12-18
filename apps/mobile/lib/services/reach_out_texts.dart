@@ -21,23 +21,10 @@ String firstNameOf(String name) {
   return token.isEmpty ? 'there' : token;
 }
 
-/// A short, safe snippet from notes / how-you-know for personalizing a text.
-String? _contextSnippet(Contact contact) {
-  String? pick(String? raw) {
-    if (raw == null) return null;
-    final cleaned = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (cleaned.isEmpty) return null;
-    if (cleaned.length > 40) return null;
-    // Skip things that read like private CRM notes rather than chattable context.
-    if (cleaned.contains('@') || cleaned.contains('http')) return null;
-    return cleaned;
-  }
-
-  return pick(contact.howYouKnowThem) ?? pick(contact.notes);
-}
-
 /// Builds two or three short, warm SMS options for [contact].
 ///
+/// These are fallbacks when AI drafts are unavailable. They stay generic so a
+/// saved label such as "From your phone" is never pasted into the text.
 /// Keeps copy casual. No corporate tone, no em dashes.
 List<ReachOutTextOption> buildReachOutTexts(
   Contact contact, {
@@ -47,7 +34,6 @@ List<ReachOutTextOption> buildReachOutTexts(
   final clock = now ?? DateTime.now();
   final last = contact.lastContactedAt?.toLocal();
   final daysSince = last == null ? null : clock.difference(last).inDays;
-  final snippet = _contextSnippet(contact);
   final overdue = contact.homeBucket == 'overdue' ||
       contact.warmth == 'overdue' ||
       contact.warmth == 'never';
@@ -80,23 +66,13 @@ List<ReachOutTextOption> buildReachOutTexts(
     );
   }
 
-  if (snippet != null) {
-    options.add(
-      ReachOutTextOption(
-        id: 'context',
-        label: 'With a nod',
-        body: 'Hey $first! Still smiling about $snippet. Want to catch up soon?',
-      ),
-    );
-  } else {
-    options.add(
-      ReachOutTextOption(
-        id: 'catch_up',
-        label: 'Catch up',
-        body: 'Hi $first, would love to catch up when you have a sec. Free anytime soon?',
-      ),
-    );
-  }
+  options.add(
+    ReachOutTextOption(
+      id: 'catch_up',
+      label: 'Catch up',
+      body: 'Hi $first, would love to catch up when you have a sec. Free anytime soon?',
+    ),
+  );
 
   // Third option: light and open-ended, varies with cadence context.
   final cadence = contact.cadenceDays;
