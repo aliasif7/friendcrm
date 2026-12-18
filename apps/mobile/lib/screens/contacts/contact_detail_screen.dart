@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import '../../models/contact.dart';
 import '../../services/api_client.dart';
 import '../../services/contact_photo_picker.dart';
+import '../../services/life_update.dart';
+import '../../services/reach_out_texts.dart';
 import '../../services/sms_launcher.dart';
 import '../../state/contacts_state.dart';
 import '../../theme/warm_copy.dart';
@@ -35,6 +37,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
   String? _error;
   bool _pulse = false;
   bool _savingPhoto = false;
+  bool _preparingMessage = false;
   final _photoPicker = ContactPhotoPicker();
 
   @override
@@ -77,15 +80,74 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
     });
   }
 
+  ReachOutEvent? _latestLifeUpdate() {
+    ReachOutEvent? latest;
+    for (final event in _history) {
+      if (!event.isLifeUpdate) continue;
+      if (latest == null || event.contactedAt.isAfter(latest.contactedAt)) {
+        latest = event;
+      }
+    }
+    return latest;
+  }
+
   /// Opens Messages with suggested texts, then logs a hello so cadence resets.
+  ///
+  /// When this person has a life update, suggestions are tied to it (new job,
+  /// promotion, etc.) via API drafts with on-device templates as fallback.
   Future<void> _sendMessage() async {
     final contact = _contact;
-    if (contact == null) return;
-    final result = await showReachOutTextSheet(context, contact: contact);
+    if (contact == null || _preparingMessage) return;
+
+    final contacts = context.read<ContactsState>();
+    List<ReachOutTextOption>? options;
+    String? title;
+    String? subtitle;
+
+    final latestUpdate = _latestLifeUpdate();
+    if (latestUpdate != null) {
+      final parsed = parsedLifeUpdateFromEvent(latestUpdate);
+      options = buildLifeUpdateTexts(contact, parsed);
+      title =
+          'Text about their ${lifeUpdateTypeLabel(parsed.updateType).toLowerCase()}';
+      final summary = parsed.summary.trim();
+      subtitle = summary.isNotEmpty
+          ? 'Based on: $summary'
+          : 'Suggestions tied to their latest update.';
+
+      setState(() => _preparingMessage = true);
+      try {
+        final drafts = await contacts.fetchMessageDrafts(
+          widget.contactId,
+          summary: summary.isNotEmpty
+              ? summary
+              : lifeUpdateTypeLabel(parsed.updateType),
+          updateType: parsed.updateType,
+          company: parsed.company,
+          role: parsed.role,
+          years: parsed.years,
+        );
+        if (drafts.options.isNotEmpty) {
+          options = drafts.options;
+        }
+      } catch (_) {
+        // Keep local templates when the API is unavailable.
+      } finally {
+        if (mounted) setState(() => _preparingMessage = false);
+      }
+    }
+
+    if (!mounted) return;
+    final result = await showReachOutTextSheet(
+      context,
+      contact: contact,
+      options: options,
+      title: title,
+      subtitle: subtitle,
+    );
     if (!mounted) return;
     if (result.action == ReachOutTextAction.dismissed) return;
 
-    final contacts = context.read<ContactsState>();
     final messenger = ScaffoldMessenger.of(context);
     try {
       await contacts.logReachOut(
@@ -455,9 +517,19 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                       const SizedBox(height: 20),
                       if (!c.isArchived) ...[
                         FilledButton.icon(
-                          onPressed: _sendMessage,
-                          icon: const Icon(Icons.sms_outlined),
-                          label: const Text('Send a message'),
+                          onPressed: _preparingMessage ? null : _sendMessage,
+                          icon: _preparingMessage
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.sms_outlined),
+                          label: Text(
+                            _preparingMessage
+                                ? 'Writing drafts…'
+                                : 'Send a message',
+                          ),
                         ),
                         const SizedBox(height: 8),
                         OutlinedButton.icon(

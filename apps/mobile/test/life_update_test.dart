@@ -1,5 +1,23 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:friend_crm/models/contact.dart';
 import 'package:friend_crm/services/life_update.dart';
+
+Contact _contact({
+  String name = 'Jordan Lee',
+  String? howYouKnowThem = 'Old coworker from Acme',
+  String? notes,
+}) {
+  final now = DateTime.utc(2026, 12, 16);
+  return Contact(
+    id: 'c1',
+    name: name,
+    howYouKnowThem: howYouKnowThem,
+    notes: notes,
+    warmth: 'warm',
+    createdAt: now,
+    updatedAt: now,
+  );
+}
 
 void main() {
   test('parseLifeUpdatePaste detects new job with role and company', () {
@@ -44,6 +62,48 @@ void main() {
     expect(parsed.summary, 'Adopted a puppy named Mochi');
     expect(lifeUpdateTypeLabel(LifeUpdateType.other), 'Something else');
     expect(lifeUpdateTypeLabel(LifeUpdateType.travel), 'Travel');
+  });
+
+  test('buildLifeUpdateTexts leads with been a minute then update-tied drafts', () {
+    final contact = _contact();
+    final parsed = parseLifeUpdatePaste(
+      'Jordan started a new position as PM at Stripe',
+    );
+    final options = buildLifeUpdateTexts(contact, parsed);
+    expect(options.length, 3);
+    expect(options.first.id, 'been_a_minute');
+    expect(options.first.body.toLowerCase(), contains('been a minute'));
+    expect(options[1].body.contains('Stripe') || options[1].body.contains('PM'), isTrue);
+    expect(options[2].body.contains('Stripe') || options[2].body.contains('PM'), isTrue);
+    for (final o in options) {
+      expect(o.body.contains('—'), isFalse);
+    }
+  });
+
+  test('buildLifeUpdateTexts birthday keeps been a minute first', () {
+    final options = buildLifeUpdateTexts(
+      _contact(name: 'Alex Rivera', howYouKnowThem: 'College roommate'),
+      parseLifeUpdatePaste('Happy birthday Alex'),
+    );
+    expect(options.first.id, 'been_a_minute');
+    expect(options[1].body.toLowerCase(), contains('birthday'));
+    expect(options[1].body, contains('Alex'));
+  });
+
+  test('parsedLifeUpdateFromEvent keeps type and re-parses company', () {
+    final event = ReachOutEvent(
+      id: 'e1',
+      contactId: 'c1',
+      kind: 'life_update',
+      contactedAt: DateTime.utc(2026, 12, 16),
+      note: 'Started as PM at Stripe',
+      updateType: LifeUpdateType.newJob,
+    );
+    final parsed = parsedLifeUpdateFromEvent(event);
+    expect(parsed.updateType, LifeUpdateType.newJob);
+    expect(parsed.summary, 'Started as PM at Stripe');
+    expect(parsed.company, 'Stripe');
+    expect(parsed.role, 'PM');
   });
 
   test('lifeUpdateSourceFromUrl tags LinkedIn, Instagram, and manual', () {
