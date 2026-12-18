@@ -28,6 +28,9 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
 
+    final title = tester.widget<Text>(find.text('Remind me later'));
+    final option = tester.widget<Text>(find.text('Remind me tomorrow'));
+    expect(title.style?.fontSize, greaterThan(option.style?.fontSize ?? 0));
     expect(find.text('Until the next reminder'), findsOneWidget);
     expect(find.text('Monthly · in 30 days'), findsOneWidget);
 
