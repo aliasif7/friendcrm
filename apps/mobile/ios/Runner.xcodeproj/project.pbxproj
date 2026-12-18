@@ -83,6 +83,9 @@
 		B547A001SHARE00000000008 /* MainInterface.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/MainInterface.storyboard; sourceTree = "<group>"; };
 		B547A001SHARE00000000009 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B547A001SHARE0000000000A /* ShareExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShareExtension.entitlements; sourceTree = "<group>"; };
+		B547A001SHARE00000000015 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		B547A001SHARE00000000016 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		B547A001SHARE00000000017 /* Profile.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Profile.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -129,6 +132,9 @@
 				B547A001SHARE00000000008 /* MainInterface.storyboard */,
 				B547A001SHARE00000000009 /* Info.plist */,
 				B547A001SHARE0000000000A /* ShareExtension.entitlements */,
+				B547A001SHARE00000000015 /* Debug.xcconfig */,
+				B547A001SHARE00000000016 /* Release.xcconfig */,
+				B547A001SHARE00000000017 /* Profile.xcconfig */,
 			);
 			path = ShareExtension;
 			sourceTree = "<group>";
@@ -712,6 +718,7 @@
 		};
 		B547A001SHARE00000000011 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = B547A001SHARE00000000015 /* Debug.xcconfig */;
 			buildSettings = {
 
 				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
@@ -727,7 +734,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.friendcrm.friendCrm.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -740,6 +747,7 @@
 		};
 		B547A001SHARE00000000012 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = B547A001SHARE00000000016 /* Release.xcconfig */;
 			buildSettings = {
 
 				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
@@ -755,7 +763,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.friendcrm.friendCrm.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -767,6 +775,7 @@
 		};
 		B547A001SHARE00000000013 /* Profile */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = B547A001SHARE00000000017 /* Profile.xcconfig */;
 			buildSettings = {
 
 				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
@@ -782,7 +791,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.friendcrm.friendCrm.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
