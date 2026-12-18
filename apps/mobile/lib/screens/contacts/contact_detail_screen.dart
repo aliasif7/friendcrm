@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/contact.dart';
 import '../../services/api_client.dart';
@@ -364,26 +364,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                         Text(c.notes!, style: theme.textTheme.bodyLarge),
                         const SizedBox(height: 16),
                       ],
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _chip(warmthLabel(c)),
-                          if (c.cadenceDays != null) _chip('Every ${c.cadenceDays} days'),
-                          if (c.preferredChannel != null) _chip(c.preferredChannel!),
-                          if (c.instagramHandle?.isNotEmpty == true)
-                            _chip('@${c.instagramHandle}'),
-                          if (c.linkedinUrl?.isNotEmpty == true) _chip('LinkedIn'),
-                          if (c.lastContactedAt != null)
-                            _chip(
-                              'Last ${DateFormat.yMMMd().format(c.lastContactedAt!.toLocal())}',
-                            ),
-                          if (c.nextDueAt != null)
-                            _chip(
-                              'Next ${DateFormat.yMMMd().format(c.nextDueAt!.toLocal())}',
-                            ),
-                        ],
-                      ),
+                      _ContactFacts(contact: c),
                       const SizedBox(height: 20),
                       LifeUpdatesSection(
                         events: _history,
@@ -425,8 +406,113 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
     );
   }
 
-  Widget _chip(String label) {
-    return Chip(label: Text(label));
+}
+
+/// Plain-language facts under the nudge — not a pile of cryptic chips.
+class _ContactFacts extends StatelessWidget {
+  const _ContactFacts({required this.contact});
+
+  final Contact contact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final channel = preferredChannelLabel(contact.preferredChannel);
+    final rhythm = cadenceRhythmLabel(contact.cadenceDays);
+    final nextHello = nextHelloLabel(contact);
+    final hasIg = contact.instagramHandle?.trim().isNotEmpty == true;
+    final hasLinkedIn = contact.linkedinUrl?.trim().isNotEmpty == true;
+    final rows = <({String label, String value})>[
+      if (channel != null) (label: 'Say hi by', value: channel),
+      if (rhythm != null) (label: 'Remind me', value: rhythm),
+      if (nextHello != null) (label: 'Next hello', value: nextHello),
+      if (rhythm == null && contact.cadenceDays == null)
+        (label: 'Remind me', value: 'Whenever feels right'),
+    ];
+
+    if (rows.isEmpty && !hasIg && !hasLinkedIn) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final row in rows) ...[
+          _FactRow(label: row.label, value: row.value),
+          const SizedBox(height: 8),
+        ],
+        if (hasIg || hasLinkedIn) ...[
+          if (rows.isNotEmpty) const SizedBox(height: 4),
+          Text(
+            'Profiles',
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (hasIg)
+                ActionChip(
+                  avatar: const Icon(Icons.photo_camera_outlined, size: 18),
+                  label: Text('@${contact.instagramHandle!.trim()}'),
+                  onPressed: () => _openUrl(
+                    'https://www.instagram.com/${contact.instagramHandle!.trim()}/',
+                  ),
+                ),
+              if (hasLinkedIn)
+                ActionChip(
+                  avatar: const Icon(Icons.work_outline, size: 18),
+                  label: const Text('LinkedIn'),
+                  onPressed: () => _openUrl(contact.linkedinUrl!.trim()),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _openUrl(String raw) async {
+    final uri = Uri.tryParse(raw);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+}
+
+class _FactRow extends StatelessWidget {
+  const _FactRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 112,
+          child: Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 

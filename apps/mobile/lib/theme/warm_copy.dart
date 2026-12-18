@@ -80,6 +80,59 @@ String warmthLabel(Contact contact) {
   }
 }
 
+/// How you usually say hi — never raw API values like `text`.
+String? preferredChannelLabel(String? channel) {
+  switch (channel) {
+    case 'text':
+      return 'Text';
+    case 'email':
+      return 'Email';
+    case 'call':
+      return 'Call';
+    case 'other':
+      return 'Other';
+    default:
+      return null;
+  }
+}
+
+/// Plain-language reminder rhythm from cadence days.
+String? cadenceRhythmLabel(int? days) {
+  if (days == null) return null;
+  switch (days) {
+    case 7:
+      return 'Weekly';
+    case 14:
+      return 'Every 2 weeks';
+    case 30:
+      return 'Monthly';
+    case 90:
+      return 'Quarterly';
+    default:
+      return 'Every $days days';
+  }
+}
+
+/// When the next hello nudge is due: date + relative when useful.
+String? nextHelloLabel(Contact contact, {DateTime? now}) {
+  final due = contact.nextDueAt;
+  if (due == null) return null;
+  final clock = now ?? DateTime.now();
+  final relative = timeUntilReachOut(contact, now: clock);
+  final local = due.toLocal();
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  final date = '${months[local.month - 1]} ${local.day}';
+
+  if (relative == 'now') return 'Now';
+  if (relative == 'today') return 'Today';
+  if (relative == 'soon') return 'Soon';
+  if (relative.isEmpty) return date;
+  return '$date · $relative';
+}
+
 String homeSectionTitle(String bucket) {
   switch (bucket) {
     case 'reach_out':
