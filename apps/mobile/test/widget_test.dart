@@ -296,6 +296,9 @@ void main() {
     });
     expect(suggestedNudge(warm), 'Connection feels steady');
     expect(warmthLabel(warm), 'Warm');
+    expect(contactStatusLabel(warm), 'Warm');
+    expect(contactStatusLabel(upcoming), 'Warm');
+    expect(lastHelloLabel(warm), 'Not noted yet');
     expect(preferredChannelLabel('text'), 'Text');
     expect(preferredChannelLabel('email'), 'Email');
     expect(cadenceRhythmLabel(30), 'Monthly');

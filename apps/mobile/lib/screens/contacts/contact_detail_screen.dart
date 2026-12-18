@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/contact.dart';
 import '../../services/api_client.dart';
@@ -15,6 +14,7 @@ import '../../state/contacts_state.dart';
 import '../../theme/ember_theme.dart';
 import '../../theme/warm_copy.dart';
 import '../../theme/warmth.dart';
+import '../../widgets/contact_facts.dart';
 import '../../widgets/ember_loader.dart';
 import '../../widgets/glow_avatar.dart';
 import '../../widgets/life_update_sheet.dart';
@@ -413,7 +413,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
               icon: const Icon(Icons.edit_outlined),
               onPressed: () async {
                 // Edit is a nested route; this State stays mounted underneath.
-                // Reload after return so cadenceDays / chips are not stale.
+                // Reload after return so cadence and status facts are not stale.
                 final updated = await context.push<Contact>(
                   '/contacts/${widget.contactId}/edit',
                 );
@@ -580,7 +580,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                         Text(c.notes!, style: theme.textTheme.bodyLarge),
                         const SizedBox(height: 16),
                       ],
-                      _ContactFacts(
+                      ContactFacts(
                         contact: c,
                         highlightNextHello: _highlightCadence,
                       ),
@@ -613,147 +613,6 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
     );
   }
 
-}
-
-/// Plain-language facts under the nudge — not a pile of cryptic chips.
-class _ContactFacts extends StatelessWidget {
-  const _ContactFacts({
-    required this.contact,
-    this.highlightNextHello = false,
-  });
-
-  final Contact contact;
-  final bool highlightNextHello;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final channel = preferredChannelLabel(contact.preferredChannel);
-    final rhythm = cadenceRhythmLabel(contact.cadenceDays);
-    final nextHello = nextHelloLabel(contact);
-    final hasIg = contact.instagramHandle?.trim().isNotEmpty == true;
-    final hasLinkedIn = contact.linkedinUrl?.trim().isNotEmpty == true;
-    final rows = <({String label, String value})>[
-      if (channel != null) (label: 'Say hi by', value: channel),
-      if (rhythm != null) (label: 'Remind me', value: rhythm),
-      if (nextHello != null) (label: 'Next hello', value: nextHello),
-      if (rhythm == null && contact.cadenceDays == null)
-        (label: 'Remind me', value: 'Whenever feels right'),
-    ];
-
-    if (rows.isEmpty && !hasIg && !hasLinkedIn) {
-      return const SizedBox.shrink();
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final row in rows) ...[
-          _FactRow(
-            label: row.label,
-            value: row.value,
-            highlight: highlightNextHello && row.label == 'Next hello',
-          ),
-          const SizedBox(height: 8),
-        ],
-        if (hasIg || hasLinkedIn) ...[
-          if (rows.isNotEmpty) const SizedBox(height: 4),
-          Text(
-            'Profiles',
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (hasIg)
-                ActionChip(
-                  avatar: const Icon(Icons.photo_camera_outlined, size: 18),
-                  label: Text('@${contact.instagramHandle!.trim()}'),
-                  onPressed: () => _openUrl(
-                    'https://www.instagram.com/${contact.instagramHandle!.trim()}/',
-                  ),
-                ),
-              if (hasLinkedIn)
-                ActionChip(
-                  avatar: const Icon(Icons.work_outline, size: 18),
-                  label: const Text('LinkedIn'),
-                  onPressed: () => _openUrl(contact.linkedinUrl!.trim()),
-                ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-
-  Future<void> _openUrl(String raw) async {
-    final uri = Uri.tryParse(raw);
-    if (uri == null) return;
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
-}
-
-class _FactRow extends StatelessWidget {
-  const _FactRow({
-    required this.label,
-    required this.value,
-    this.highlight = false,
-  });
-
-  final String label;
-  final String value;
-  final bool highlight;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return AnimatedContainer(
-      duration: EmberTheme.motion,
-      curve: EmberTheme.motionCurve,
-      padding: highlight
-          ? const EdgeInsets.symmetric(horizontal: 8, vertical: 6)
-          : EdgeInsets.zero,
-      decoration: BoxDecoration(
-        color: highlight
-            ? theme.colorScheme.primaryContainer
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 112,
-            child: Text(
-              label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: highlight
-                    ? theme.colorScheme.onPrimaryContainer
-                    : theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Expanded(
-            child: AnimatedDefaultTextStyle(
-              duration: EmberTheme.motion,
-              curve: EmberTheme.motionCurve,
-              style: (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
-                fontWeight: highlight ? FontWeight.w700 : FontWeight.w500,
-                color: highlight
-                    ? theme.colorScheme.onPrimaryContainer
-                    : theme.colorScheme.onSurface,
-              ),
-              child: Text(value),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _HelloLoggedBanner extends StatelessWidget {

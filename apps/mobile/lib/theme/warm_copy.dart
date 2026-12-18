@@ -80,6 +80,28 @@ String warmthLabel(Contact contact) {
   }
 }
 
+/// Contact-page status: Warm unless it is time to reach out.
+String contactStatusLabel(Contact contact) {
+  if (contact.archivedAt != null) return 'Resting in the archive';
+  if (warmthLabel(contact) == 'Reach out') return 'Reach out';
+  return 'Warm';
+}
+
+String? _monthDayYear(DateTime? at) {
+  if (at == null) return null;
+  final local = at.toLocal();
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  return '${months[local.month - 1]} ${local.day}, ${local.year}';
+}
+
+/// Calendar date of the last noted hello.
+String lastHelloLabel(Contact contact) {
+  return _monthDayYear(contact.lastContactedAt) ?? 'Not noted yet';
+}
+
 /// How you usually say hi — never raw API values like `text`.
 String? preferredChannelLabel(String? channel) {
   switch (channel) {
