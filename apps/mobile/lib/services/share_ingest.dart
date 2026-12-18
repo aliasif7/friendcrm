@@ -108,6 +108,39 @@ class ShareConfirmResult {
   final bool duplicate;
 }
 
+/// Ranked contacts whose name or Instagram handle matches [query].
+/// Empty / whitespace query → [].
+List<Contact> contactsMatchingNameQuery(String query, List<Contact> contacts) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return const [];
+  final handleQ = q.startsWith('@') ? q.substring(1) : q;
+  final scored = <({Contact contact, int rank})>[];
+  for (final c in contacts) {
+    final name = c.name.toLowerCase();
+    final handle = (c.instagramHandle ?? '').toLowerCase();
+    int? rank;
+    if (name == q) {
+      rank = 0;
+    } else if (name.startsWith(q)) {
+      rank = 1;
+    } else if (name.split(RegExp(r'\s+')).any((part) => part.startsWith(q))) {
+      rank = 2;
+    } else if (name.contains(q)) {
+      rank = 3;
+    } else if (handle.isNotEmpty &&
+        (handle == handleQ || handle.startsWith(handleQ))) {
+      rank = 4;
+    }
+    if (rank != null) scored.add((contact: c, rank: rank));
+  }
+  scored.sort((a, b) {
+    final byRank = a.rank.compareTo(b.rank);
+    if (byRank != 0) return byRank;
+    return a.contact.name.toLowerCase().compareTo(b.contact.name.toLowerCase());
+  });
+  return scored.map((e) => e.contact).take(12).toList();
+}
+
 Uint8List compressShareImage(Uint8List raw, {int maxWidth = 1280, int quality = 72}) {
   final decoded = img.decodeImage(raw);
   if (decoded == null) return raw;
