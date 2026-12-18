@@ -210,6 +210,7 @@ class ContactsState extends ChangeNotifier {
     String? linkedinUrl,
     String? instagramHandle,
     String? sourceUrl,
+    String? imageData,
   }) async {
     final json = await _client.request(
       'POST',
@@ -223,6 +224,7 @@ class ContactsState extends ChangeNotifier {
         if (instagramHandle != null && instagramHandle.isNotEmpty)
           'instagramHandle': instagramHandle,
         if (sourceUrl != null && sourceUrl.isNotEmpty) 'sourceUrl': sourceUrl,
+        if (imageData != null && imageData.isNotEmpty) 'imageData': imageData,
       },
     );
     final contact = Contact.fromJson(json['contact'] as Map<String, dynamic>);
@@ -245,6 +247,7 @@ class ContactsState extends ChangeNotifier {
     required String summary,
     required String updateType,
     String? sourceUrl,
+    String? imageData,
   }) async {
     final json = await _client.request(
       'POST',
@@ -253,6 +256,7 @@ class ContactsState extends ChangeNotifier {
         'summary': summary,
         'updateType': updateType,
         if (sourceUrl != null && sourceUrl.isNotEmpty) 'sourceUrl': sourceUrl,
+        if (imageData != null && imageData.isNotEmpty) 'imageData': imageData,
       },
     );
     return ReachOutEvent.fromJson(json['reachOut'] as Map<String, dynamic>);

@@ -83,6 +83,17 @@ router.post(
   }),
 );
 
+/** Compressed update screenshot/photo (~900KB binary). */
+const lifeUpdateImageSchema = z
+  .string()
+  .max(1_200_000)
+  .nullable()
+  .optional()
+  .refine(
+    (v) => v == null || v === "" || /^[A-Za-z0-9+/=\s]+$/.test(v),
+    { message: "imageData must be base64" },
+  );
+
 const confirmSchema = z.object({
   contactId: z.string().uuid(),
   summary: z.string().trim().min(1).max(500),
@@ -91,6 +102,7 @@ const confirmSchema = z.object({
   linkedinUrl: z.string().trim().max(2000).nullable().optional().or(z.literal("")),
   instagramHandle: z.string().trim().max(100).nullable().optional().or(z.literal("")),
   sourceUrl: z.string().trim().max(2000).nullable().optional().or(z.literal("")),
+  imageData: lifeUpdateImageSchema,
 });
 
 /**
@@ -157,6 +169,11 @@ router.post(
       });
     }
 
+    const imageData =
+      body.imageData === undefined || body.imageData === null || body.imageData === ""
+        ? null
+        : body.imageData.replace(/\s/g, "");
+
     const event = await prisma.reachOutEvent.create({
       data: {
         contactId: contact.id,
@@ -166,6 +183,7 @@ router.post(
         note: body.summary,
         updateType: body.updateType,
         sourceUrl,
+        imageData,
       },
     });
 

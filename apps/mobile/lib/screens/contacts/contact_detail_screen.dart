@@ -125,6 +125,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
         summary: draft.summary,
         updateType: draft.updateType,
         sourceUrl: draft.sourceUrl,
+        imageData: draft.imageData,
       );
       await _reload(quiet: true);
       if (!mounted) return;

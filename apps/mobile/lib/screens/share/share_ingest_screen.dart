@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -204,6 +206,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
                     ? 'https://www.instagram.com/${_extract!.instagramHandle}/'
                     : extractSourceUrl(_textCtrl.text))));
     try {
+      final imageBytes = _imageBytes;
       final result = await state.confirmShare(
         contactId: contact.id,
         summary: summary,
@@ -214,6 +217,9 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
         linkedinUrl: linkedin.isEmpty ? null : linkedin,
         instagramHandle: ig.isEmpty ? null : ig,
         sourceUrl: source,
+        imageData: imageBytes == null || imageBytes.isEmpty
+            ? null
+            : base64Encode(imageBytes),
       );
       if (!mounted) return;
 

@@ -36,6 +36,17 @@ const photoDataSchema = z
     { message: "photoData must be base64" },
   );
 
+/** Compressed update screenshot/photo (~900KB binary). */
+const lifeUpdateImageSchema = z
+  .string()
+  .max(1_200_000)
+  .nullable()
+  .optional()
+  .refine(
+    (v) => v == null || v === "" || /^[A-Za-z0-9+/=\s]+$/.test(v),
+    { message: "imageData must be base64" },
+  );
+
 const contactBodySchema = z.object({
   name: z.string().min(1).max(120),
   howYouKnowThem: z.string().max(500).nullable().optional(),
@@ -433,6 +444,7 @@ router.post(
         summary: z.string().trim().min(1).max(500),
         updateType: lifeUpdateTypeEnum.default("other"),
         sourceUrl: z.string().trim().max(2000).optional().nullable(),
+        imageData: lifeUpdateImageSchema,
         occurredAt: z.string().datetime().optional(),
       })
       .parse(req.body ?? {});
@@ -441,6 +453,11 @@ router.post(
       where: { id: paramId(req), userId },
     });
     if (!existing) throw new AppError(404, "not_found", "Contact not found");
+
+    const imageData =
+      body.imageData === undefined || body.imageData === null || body.imageData === ""
+        ? null
+        : body.imageData.replace(/\s/g, "");
 
     const contactedAt = body.occurredAt ? new Date(body.occurredAt) : new Date();
     const duplicate = await findDuplicateLifeUpdate({
@@ -467,6 +484,7 @@ router.post(
         note: body.summary,
         updateType: body.updateType,
         sourceUrl: body.sourceUrl ?? null,
+        imageData,
       },
     });
 

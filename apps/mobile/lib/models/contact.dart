@@ -91,6 +91,7 @@ class ReachOutEvent {
     this.snoozeDays,
     this.updateType,
     this.sourceUrl,
+    this.imageData,
   });
 
   final String id;
@@ -103,10 +104,13 @@ class ReachOutEvent {
   /// For life_update: new_job | promotion | anniversary | birthday | travel | other.
   final String? updateType;
   final String? sourceUrl;
+  /// Base64 JPEG/PNG for an update screenshot/photo (no data-URI prefix).
+  final String? imageData;
 
   bool get isReachOut => kind == 'reach_out';
   bool get isSnooze => kind == 'snooze';
   bool get isLifeUpdate => kind == 'life_update';
+  bool get hasImage => imageData?.trim().isNotEmpty == true;
 
   factory ReachOutEvent.fromJson(Map<String, dynamic> json) {
     return ReachOutEvent(
@@ -118,6 +122,7 @@ class ReachOutEvent {
       snoozeDays: json['snoozeDays'] as int?,
       updateType: json['updateType'] as String?,
       sourceUrl: json['sourceUrl'] as String?,
+      imageData: json['imageData'] as String?,
     );
   }
 }

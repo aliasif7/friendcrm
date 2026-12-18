@@ -183,6 +183,8 @@ model ReachOutEvent {
   updateType  String?      @map("update_type")
   /// Optional LinkedIn (or other) link for the update.
   sourceUrl   String?      @map("source_url") @db.VarChar(2000)
+  /// Optional compressed JPEG/PNG for a screenshot or photo tied to the update.
+  imageData   String?      @map("image_data") @db.Text
   createdAt   DateTime     @default(now()) @map("created_at")
 
   contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)

@@ -38,11 +38,14 @@ void main() {
       'note': 'Started as PM at Stripe',
       'updateType': 'new_job',
       'sourceUrl': 'https://linkedin.com/in/jordan',
+      'imageData': 'abc123',
     });
     expect(life.isLifeUpdate, isTrue);
     expect(life.isReachOut, isFalse);
     expect(life.isSnooze, isFalse);
     expect(life.updateType, 'new_job');
+    expect(life.hasImage, isTrue);
+    expect(life.imageData, 'abc123');
 
     final legacy = ReachOutEvent.fromJson({
       'id': '00000000-0000-0000-0000-000000000013',

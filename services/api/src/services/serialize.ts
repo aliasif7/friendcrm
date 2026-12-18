@@ -90,6 +90,7 @@ export function serializeReachOut(event: ReachOutEvent) {
     snoozeDays: event.snoozeDays ?? null,
     updateType: event.updateType ?? null,
     sourceUrl: event.sourceUrl ?? null,
+    imageData: event.imageData ?? null,
     createdAt: event.createdAt.toISOString(),
   };
 }

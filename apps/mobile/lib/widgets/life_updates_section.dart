@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -41,7 +44,7 @@ class LifeUpdatesSection extends StatelessWidget {
           ],
         ),
         Text(
-          'News you saved — typed in, or shared from LinkedIn or Instagram.',
+          'News you saved — typed in, photo attached, or shared from LinkedIn or Instagram.',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -127,6 +130,7 @@ class _UpdateTile extends StatelessWidget {
         : typeLabel;
     final date = DateFormat.yMMMd().format(event.contactedAt.toLocal());
     final hasLink = event.sourceUrl?.trim().isNotEmpty == true;
+    final imageBytes = _decodeImage(event.imageData);
 
     final (IconData icon, Color accent) = switch (source) {
       LifeUpdateSource.linkedin => (
@@ -147,7 +151,11 @@ class _UpdateTile extends StatelessWidget {
       color: theme.colorScheme.surfaceContainerLowest,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
-        onTap: hasLink ? _openSource : null,
+        onTap: hasLink
+            ? _openSource
+            : imageBytes != null
+                ? () => _showImage(context, imageBytes)
+                : null,
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
@@ -158,16 +166,27 @@ class _UpdateTile extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: accent.withValues(alpha: 0.14),
+              if (imageBytes != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.memory(
+                    imageBytes,
+                    width: 56,
+                    height: 56,
+                    fit: BoxFit.cover,
+                  ),
+                )
+              else
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: accent.withValues(alpha: 0.14),
+                  ),
+                  child: Icon(icon, size: 22, color: accent),
                 ),
-                child: Icon(icon, size: 22, color: accent),
-              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -187,6 +206,12 @@ class _UpdateTile extends StatelessWidget {
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
+                        if (imageBytes != null)
+                          Icon(
+                            Icons.image_outlined,
+                            size: 14,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         if (hasLink)
                           Icon(
                             Icons.open_in_new,
@@ -202,6 +227,33 @@ class _UpdateTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Uint8List? _decodeImage(String? raw) {
+    final trimmed = raw?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    try {
+      return base64Decode(trimmed);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _showImage(BuildContext context, Uint8List bytes) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return Dialog(
+          insetPadding: const EdgeInsets.all(20),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: InteractiveViewer(
+              child: Image.memory(bytes, fit: BoxFit.contain),
+            ),
+          ),
+        );
+      },
     );
   }
 }
