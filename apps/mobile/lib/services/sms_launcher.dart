@@ -40,11 +40,14 @@ String? sanitizePhoneForSms(String? raw) {
 }
 
 /// Builds an `sms:` URI. Uses `?body=` which modern iOS and Android accept.
+///
+/// Spaces are encoded as `%20`. Dart's [Uri.queryParameters] uses `+`, and
+/// Messages shows those plus signs instead of spaces.
 Uri buildSmsUri({required String phone, required String body}) {
   return Uri(
     scheme: 'sms',
     path: phone,
-    queryParameters: {'body': body},
+    query: 'body=${Uri.encodeComponent(body)}',
   );
 }
 
