@@ -397,6 +397,80 @@ export function detectPlatform(text: string | null | undefined): SharePlatform {
   return "unknown";
 }
 
+const PLACEHOLDER_SUMMARIES = new Set([
+  "life update",
+  "photo",
+  "a photo",
+  "posted a photo",
+  "shared a photo",
+  "posted photos",
+  "shared photos",
+  "a picture",
+  "posted a picture",
+]);
+
+const CAPTION_STOP_WORDS = new Set([
+  "they",
+  "them",
+  "their",
+  "went",
+  "with",
+  "from",
+  "have",
+  "been",
+  "this",
+  "that",
+  "just",
+  "about",
+  "photo",
+  "update",
+  "life",
+  "said",
+  "says",
+]);
+
+function captionBody(text: string | null | undefined): string | null {
+  if (!text) return null;
+  const cleaned = text
+    .replace(LINKEDIN_URL_RE, " ")
+    .replace(INSTAGRAM_URL_RE, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned.length >= 4 ? cleaned : null;
+}
+
+function isPlaceholderSummary(summary: string | null | undefined): boolean {
+  const value = (summary ?? "").trim().toLowerCase();
+  return !value || PLACEHOLDER_SUMMARIES.has(value);
+}
+
+function captionFacts(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((word) => word.length >= 4 && !CAPTION_STOP_WORDS.has(word)),
+  );
+}
+
+/** Keep the user's caption when a photo read drops what they wrote. */
+export function preferCaptionSummary(
+  caption: string | null | undefined,
+  suggested: string | null | undefined,
+): string | null {
+  const user = captionBody(caption);
+  const model = suggested?.trim() || null;
+  if (!user) return model;
+  if (isPlaceholderSummary(model)) return user;
+  const facts = captionFacts(user);
+  if (facts.size === 0) return model;
+  const haystack = model!.toLowerCase();
+  for (const fact of facts) {
+    if (haystack.includes(fact)) return model;
+  }
+  return user;
+}
+
 export function heuristicExtract(text: string | null | undefined): ShareExtract {
   const linkedinUrl = extractLinkedInUrl(text);
   const instagramHandle = extractInstagramHandle(text);

@@ -65,6 +65,14 @@ assert.equal(merged[0].id, "been_a_minute");
 assert.equal(merged.length, 3);
 assert.ok(merged[1].body.includes("Stripe"));
 
+const yosemiteDrafts = templateLifeUpdateDrafts(
+  { ...contact, name: "Zako Abraham" } as Contact,
+  { updateType: "travel", summary: "Went to Yosemite" },
+);
+assert.match(yosemiteDrafts[1].body.toLowerCase(), /yosemite/);
+assert.match(yosemiteDrafts[2].body.toLowerCase(), /yosemite/);
+assert.equal(yosemiteDrafts[1].body.toLowerCase().includes("your life update"), false);
+
 const bday = templateLifeUpdateDrafts(contact, {
   updateType: "birthday",
   summary: "Birthday",
