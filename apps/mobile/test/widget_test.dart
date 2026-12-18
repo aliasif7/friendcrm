@@ -296,5 +296,17 @@ void main() {
     });
     expect(suggestedNudge(warm), 'Connection feels steady');
     expect(warmthLabel(warm), 'Warm');
+    expect(preferredChannelLabel('text'), 'Text');
+    expect(preferredChannelLabel('email'), 'Email');
+    expect(cadenceRhythmLabel(30), 'Monthly');
+    expect(cadenceRhythmLabel(14), 'Every 2 weeks');
+    expect(cadenceRhythmLabel(45), 'Every 45 days');
+    expect(
+      nextHelloLabel(
+        upcoming,
+        now: DateTime.parse('2026-12-07T15:00:00.000Z'),
+      ),
+      'Dec 10 · in 3 days',
+    );
   });
 }
