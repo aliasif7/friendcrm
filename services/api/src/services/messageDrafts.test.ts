@@ -5,7 +5,10 @@
 import assert from "node:assert/strict";
 import type { Contact } from "@prisma/client";
 import {
+  buildMessageDraftPrompt,
+  draftLooksUnnatural,
   mergeWithBeenAMinute,
+  spokenUpdateMention,
   templateLifeUpdateDrafts,
 } from "./messageDraftTemplates";
 
@@ -64,5 +67,72 @@ const bday = templateLifeUpdateDrafts(contact, {
 });
 assert.equal(bday[0].id, "been_a_minute");
 assert.ok(bday[1].body.toLowerCase().includes("birthday"));
+
+const otherContact = {
+  ...contact,
+  name: "Aeshnah",
+  howYouKnowThem: "hinge",
+} as Contact;
+const nailUpdate = {
+  updateType: "other" as const,
+  summary: "Broke her nail and then fixed it",
+};
+assert.equal(
+  spokenUpdateMention(nailUpdate.summary),
+  "you broke your nail and then fixed it",
+);
+const otherDrafts = templateLifeUpdateDrafts(otherContact, nailUpdate);
+assert.equal(otherDrafts[1].label, "Your update");
+assert.equal(otherDrafts[2].label, "Ask about it");
+assert.equal(
+  otherDrafts[1].body,
+  "Hey Aeshnah! I saw you broke your nail and then fixed it. Would love to hear more.",
+);
+assert.equal(
+  otherDrafts[2].body,
+  "Hey Aeshnah, I saw you broke your nail and then fixed it. Still smiling about hinge. Catch up soon?",
+);
+for (const d of otherDrafts) {
+  assert.equal(d.body.includes("("), false);
+  assert.equal(d.body.toLowerCase().includes("saw this:"), false);
+  assert.equal(d.label.includes("…"), false);
+}
+
+assert.equal(
+  draftLooksUnnatural(
+    "Hey Aeshnah! Just saw your update (Broke her nail and then fixed it). Would love to hear more.",
+    nailUpdate.summary,
+  ),
+  true,
+);
+assert.equal(
+  draftLooksUnnatural(
+    "Hey Aeshnah, saw this: Broke her nail and then fixed it. Catch up soon?",
+    nailUpdate.summary,
+  ),
+  true,
+);
+
+const replaced = mergeWithBeenAMinute(otherContact, nailUpdate, [
+  {
+    id: "ai1",
+    label: "Broke her nail and then fix…",
+    body: "Hey Aeshnah! Just saw your update (Broke her nail and then fixed it). Would love to hear more.",
+  },
+  {
+    id: "ai2",
+    label: "Ask about it",
+    body: "Hey Aeshnah, saw this: Broke her nail and then fixed it. Catch up soon?",
+  },
+]);
+assert.equal(replaced[1].body.includes("("), false);
+assert.equal(replaced[2].body.toLowerCase().includes("saw this:"), false);
+assert.equal(replaced[1].label.includes("…"), false);
+
+const prompt = buildMessageDraftPrompt(otherContact, nailUpdate);
+assert.match(prompt, /ordinary spoken sentences/i);
+assert.match(prompt, /NEVER paste the raw update in parentheses/);
+assert.match(prompt, /saw this:/);
+assert.match(prompt, /second person/);
 
 console.log("messageDrafts.test.ts: ok");

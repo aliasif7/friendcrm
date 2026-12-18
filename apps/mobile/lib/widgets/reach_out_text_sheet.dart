@@ -17,11 +17,7 @@ enum ReachOutTextAction {
 }
 
 class ReachOutTextResult {
-  const ReachOutTextResult({
-    required this.action,
-    this.body,
-    this.smsOutcome,
-  });
+  const ReachOutTextResult({required this.action, this.body, this.smsOutcome});
 
   final ReachOutTextAction action;
   final String? body;
@@ -38,7 +34,8 @@ Future<ReachOutTextResult> showReachOutTextSheet(
   Future<SmsLaunchResult> Function({
     required String? phone,
     required String body,
-  })? sendSms,
+  })?
+  sendSms,
 }) async {
   final texts = options ?? buildReachOutTexts(contact);
   final result = await showModalBottomSheet<ReachOutTextResult>(
@@ -51,11 +48,10 @@ Future<ReachOutTextResult> showReachOutTextSheet(
         options: texts,
         title: title,
         subtitle: subtitle,
-        sendSms: sendSms ??
-            ({required phone, required body}) => openSmsComposer(
-                  phone: phone,
-                  body: body,
-                ),
+        sendSms:
+            sendSms ??
+            ({required phone, required body}) =>
+                openSmsComposer(phone: phone, body: body),
       );
     },
   );
@@ -79,7 +75,8 @@ class _ReachOutTextSheet extends StatefulWidget {
   final Future<SmsLaunchResult> Function({
     required String? phone,
     required String body,
-  }) sendSms;
+  })
+  sendSms;
 
   @override
   State<_ReachOutTextSheet> createState() => _ReachOutTextSheetState();
@@ -87,7 +84,6 @@ class _ReachOutTextSheet extends StatefulWidget {
 
 class _ReachOutTextSheetState extends State<_ReachOutTextSheet> {
   late final TextEditingController _body;
-  String? _selectedId;
   bool _busy = false;
   String? _hint;
 
@@ -97,7 +93,6 @@ class _ReachOutTextSheetState extends State<_ReachOutTextSheet> {
   void initState() {
     super.initState();
     final first = widget.options.isNotEmpty ? widget.options.first : null;
-    _selectedId = first?.id;
     _body = TextEditingController(text: first?.body ?? '');
     if (!_hasPhone) {
       _hint = 'No phone on file. You can still copy the text.';
@@ -112,7 +107,6 @@ class _ReachOutTextSheetState extends State<_ReachOutTextSheet> {
 
   void _select(ReachOutTextOption option) {
     setState(() {
-      _selectedId = option.id;
       _body.text = option.body;
       _body.selection = TextSelection.collapsed(offset: option.body.length);
     });
@@ -145,9 +139,9 @@ class _ReachOutTextSheetState extends State<_ReachOutTextSheet> {
 
   void _markOnly() {
     if (_busy) return;
-    Navigator.of(context).pop(
-      const ReachOutTextResult(action: ReachOutTextAction.markedOnly),
-    );
+    Navigator.of(
+      context,
+    ).pop(const ReachOutTextResult(action: ReachOutTextAction.markedOnly));
   }
 
   @override
@@ -157,7 +151,8 @@ class _ReachOutTextSheetState extends State<_ReachOutTextSheet> {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final cta = _hasPhone ? 'Open Messages' : 'Copy text';
     final heading = widget.title ?? 'Say hi to $name';
-    final support = widget.subtitle ??
+    final support =
+        widget.subtitle ??
         'Pick a starter, tweak it if you want, then send from Messages.';
 
     return Padding(
@@ -169,10 +164,7 @@ class _ReachOutTextSheetState extends State<_ReachOutTextSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                heading,
-                style: theme.textTheme.titleMedium,
-              ),
+              Text(heading, style: theme.textTheme.titleMedium),
               const SizedBox(height: 4),
               Text(
                 support,
@@ -182,13 +174,11 @@ class _ReachOutTextSheetState extends State<_ReachOutTextSheet> {
               ),
               const SizedBox(height: 14),
               ...widget.options.map((option) {
-                final selected = option.id == _selectedId;
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Material(
-                    color: selected
-                        ? theme.colorScheme.primaryContainer
-                        : theme.colorScheme.surfaceContainerHighest,
+                    key: ValueKey('reach-out-option-${option.id}'),
+                    color: theme.colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(14),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(14),
@@ -217,14 +207,34 @@ class _ReachOutTextSheetState extends State<_ReachOutTextSheet> {
                 );
               }),
               const SizedBox(height: 8),
+              Text('Your message', style: theme.textTheme.titleSmall),
+              const SizedBox(height: 8),
               TextField(
+                key: const ValueKey('reach-out-message-field'),
                 controller: _body,
-                minLines: 2,
-                maxLines: 4,
+                minLines: 3,
+                maxLines: 5,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Your message',
-                  alignLabelWithHint: true,
+                decoration: InputDecoration(
+                  hintText: 'Edit this text, or write your own',
+                  filled: true,
+                  fillColor: theme.scaffoldBackgroundColor,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.55,
+                      ),
+                      width: 1.4,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: theme.colorScheme.primary,
+                      width: 1.8,
+                    ),
+                  ),
                 ),
               ),
               if (_hint != null) ...[
@@ -237,10 +247,7 @@ class _ReachOutTextSheetState extends State<_ReachOutTextSheet> {
                 ),
               ],
               const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _busy ? null : _send,
-                child: Text(cta),
-              ),
+              FilledButton(onPressed: _busy ? null : _send, child: Text(cta)),
               const SizedBox(height: 8),
               TextButton(
                 onPressed: _busy ? null : _markOnly,

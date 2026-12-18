@@ -64,19 +64,66 @@ void main() {
     expect(lifeUpdateTypeLabel(LifeUpdateType.travel), 'Travel');
   });
 
-  test('buildLifeUpdateTexts leads with been a minute then update-tied drafts', () {
-    final contact = _contact();
-    final parsed = parseLifeUpdatePaste(
-      'Jordan started a new position as PM at Stripe',
+  test(
+    'buildLifeUpdateTexts leads with been a minute then update-tied drafts',
+    () {
+      final contact = _contact();
+      final parsed = parseLifeUpdatePaste(
+        'Jordan started a new position as PM at Stripe',
+      );
+      final options = buildLifeUpdateTexts(contact, parsed);
+      expect(options.length, 3);
+      expect(options.first.id, 'been_a_minute');
+      expect(options.first.body.toLowerCase(), contains('been a minute'));
+      expect(
+        options[1].body.contains('Stripe') || options[1].body.contains('PM'),
+        isTrue,
+      );
+      expect(
+        options[2].body.contains('Stripe') || options[2].body.contains('PM'),
+        isTrue,
+      );
+      for (final o in options) {
+        expect(o.body.contains('—'), isFalse);
+      }
+    },
+  );
+
+  test('spokenUpdateMention rewrites a third-person moment', () {
+    expect(
+      spokenUpdateMention('Broke her nail and then fixed it'),
+      'you broke your nail and then fixed it',
     );
-    final options = buildLifeUpdateTexts(contact, parsed);
+    expect(spokenUpdateMention('Went to Bali'), 'you went to Bali');
+    expect(
+      spokenUpdateMention('New apartment downtown'),
+      'your new apartment downtown',
+    );
+  });
+
+  test('buildLifeUpdateTexts other updates sound like spoken sentences', () {
+    final options = buildLifeUpdateTexts(
+      _contact(name: 'Aeshnah', howYouKnowThem: 'hinge'),
+      const ParsedLifeUpdate(
+        updateType: LifeUpdateType.other,
+        summary: 'Broke her nail and then fixed it',
+      ),
+    );
     expect(options.length, 3);
-    expect(options.first.id, 'been_a_minute');
-    expect(options.first.body.toLowerCase(), contains('been a minute'));
-    expect(options[1].body.contains('Stripe') || options[1].body.contains('PM'), isTrue);
-    expect(options[2].body.contains('Stripe') || options[2].body.contains('PM'), isTrue);
+    expect(options[1].label, 'Your update');
+    expect(options[2].label, 'Ask about it');
+    expect(
+      options[1].body,
+      'Hey Aeshnah! I saw you broke your nail and then fixed it. Would love to hear more.',
+    );
+    expect(
+      options[2].body,
+      'Hey Aeshnah, I saw you broke your nail and then fixed it. Still smiling about hinge. Catch up soon?',
+    );
     for (final o in options) {
-      expect(o.body.contains('—'), isFalse);
+      expect(o.body.contains('('), isFalse);
+      expect(o.body.toLowerCase().contains('saw this:'), isFalse);
+      expect(o.label.contains('…'), isFalse);
     }
   });
 

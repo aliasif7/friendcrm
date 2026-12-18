@@ -1,8 +1,8 @@
 import { Contact } from "@prisma/client";
 import { env } from "../lib/env";
 import {
+  buildMessageDraftPrompt,
   mergeWithBeenAMinute,
-  personalNoteForPrompt,
   templateLifeUpdateDrafts,
 } from "./messageDraftTemplates";
 import type {
@@ -12,34 +12,7 @@ import type {
 } from "./messageDraftTypes";
 
 export type { LifeUpdateDraftInput, MessageDraftOption, MessageDraftsResult };
-export { templateLifeUpdateDrafts };
-
-function buildPrompt(contact: Contact, update: LifeUpdateDraftInput): string {
-  const note = personalNoteForPrompt(contact);
-  return `Write exactly 2 short SMS texts about a life update the user just logged for a friend.
-We already add a separate generic "it's been a minute" hello. Do NOT write that.
-
-Friend name: ${contact.name}
-Update type: ${update.updateType}
-Update summary: ${update.summary}
-${update.role ? `Role: ${update.role}` : ""}
-${update.company ? `Company: ${update.company}` : ""}
-${update.years != null ? `Years: ${update.years}` : ""}
-How they know them / notes: ${note || "(none)"}
-
-Rules:
-- Sound like texting a friend: warm, specific, casual
-- 1 to 3 sentences each
-- EVERY message MUST clearly reference this update (role, company, years, birthday, or the summary) so it is obvious why this draft exists
-- Label should hint at the update (e.g. "About Stripe", "Birthday", "5 years")
-- Optionally weave in one personal detail from notes when present
-- No corporate tone, no "I hope this message finds you well", no em dashes
-- No generic "been a minute" / "how have you been" only messages
-- End with a light optional hook (question or catch-up), never pressure
-
-Return ONLY valid JSON of the form:
-{"options":[{"label":"...","body":"..."},{"label":"...","body":"..."}]}`;
-}
+export { templateLifeUpdateDrafts, buildMessageDraftPrompt };
 
 function parseModelJson(raw: string): MessageDraftOption[] | null {
   const trimmed = raw.trim();
@@ -86,7 +59,7 @@ async function draftWithOpenAI(
           role: "system",
           content: "You write short, warm SMS drafts for Ember. Reply with JSON only.",
         },
-        { role: "user", content: buildPrompt(contact, update) },
+        { role: "user", content: buildMessageDraftPrompt(contact, update) },
       ],
     }),
   });
@@ -121,7 +94,7 @@ async function draftWithAnthropic(
       max_tokens: 1024,
       temperature: 0.7,
       system: "You write short, warm SMS drafts for Ember. Reply with JSON only.",
-      messages: [{ role: "user", content: buildPrompt(contact, update) }],
+      messages: [{ role: "user", content: buildMessageDraftPrompt(contact, update) }],
     }),
   });
   if (!res.ok) {
@@ -153,7 +126,9 @@ async function draftWithGemini(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: buildPrompt(contact, update) }] }],
+      contents: [
+        { role: "user", parts: [{ text: buildMessageDraftPrompt(contact, update) }] },
+      ],
       generationConfig: {
         temperature: 0.7,
         responseMimeType: "application/json",
