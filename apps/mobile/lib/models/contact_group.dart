@@ -1,5 +1,3 @@
-import 'contact.dart';
-
 /// Member summary embedded in a [ContactGroup] response.
 class ContactGroupMember {
   ContactGroupMember({

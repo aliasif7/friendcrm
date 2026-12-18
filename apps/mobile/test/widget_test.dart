@@ -224,6 +224,10 @@ void main() {
     expect(cadenceDaysForPreset('none'), isNull);
     expect(cadenceDaysForPreset('weekly'), 7);
     expect(cadenceDaysForPreset('custom', customDays: 21), 21);
+    expect(resolveCadenceDays('weekly', ''), 7);
+    expect(resolveCadenceDays('none', ''), isNull);
+    expect(resolveCadenceDays('custom', '21'), 21);
+    expect(() => resolveCadenceDays('custom', '0'), throwsFormatException);
     expect(kWarmthStatuses.contains('upcoming'), isFalse);
     expect(kHomeBuckets.contains('upcoming'), isTrue);
   });

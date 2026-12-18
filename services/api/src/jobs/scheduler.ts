@@ -44,10 +44,3 @@ export function startDueNotificationWorker() {
   }, env.WORKER_INTERVAL_MS);
   timer.unref?.();
 }
-
-export function stopDueNotificationWorker() {
-  if (timer) {
-    clearInterval(timer);
-    timer = null;
-  }
-}

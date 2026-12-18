@@ -40,3 +40,16 @@ int? cadenceDaysForPreset(String preset, {int? customDays}) {
   if (preset == 'custom') return customDays;
   return kCadencePresets[preset];
 }
+
+/// Resolves a form preset + optional custom-days field to `cadenceDays`.
+/// Throws [FormatException] when custom days are missing or out of 1–365.
+int? resolveCadenceDays(String preset, String customDaysText) {
+  if (preset == 'custom') {
+    final n = int.tryParse(customDaysText.trim());
+    if (n == null || n < 1 || n > 365) {
+      throw const FormatException('Custom cadence must be 1–365 days');
+    }
+    return n;
+  }
+  return cadenceDaysForPreset(preset);
+}

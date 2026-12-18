@@ -8,6 +8,7 @@ import '../../models/contact_group.dart';
 import '../../services/api_client.dart';
 import '../../state/contacts_state.dart';
 import '../../state/groups_state.dart';
+import '../../widgets/cadence_picker_field.dart';
 import '../../widgets/ember_loader.dart';
 import '../../widgets/glow_avatar.dart';
 import '../../theme/warmth.dart';
@@ -74,16 +75,8 @@ class _GroupFormScreenState extends State<GroupFormScreen> {
     super.dispose();
   }
 
-  int? _resolveCadence() {
-    if (_cadencePreset == 'custom') {
-      final n = int.tryParse(_customDays.text.trim());
-      if (n == null || n < 1 || n > 365) {
-        throw ApiException(422, 'validation_error', 'Custom cadence must be 1–365 days');
-      }
-      return n;
-    }
-    return cadenceDaysForPreset(_cadencePreset);
-  }
+  int? _resolveCadence() =>
+      CadencePickerField.resolve(_cadencePreset, _customDays.text);
 
   Future<void> _save() async {
     final name = _name.text.trim();
@@ -177,28 +170,12 @@ class _GroupFormScreenState extends State<GroupFormScreen> {
                 const SizedBox(height: 20),
                 Text('Remind me to message', style: theme.textTheme.titleSmall),
                 const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  value: _cadencePreset,
-                  items: const [
-                    DropdownMenuItem(value: 'weekly', child: Text('Weekly')),
-                    DropdownMenuItem(value: 'biweekly', child: Text('Every two weeks')),
-                    DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
-                    DropdownMenuItem(value: 'quarterly', child: Text('Quarterly')),
-                    DropdownMenuItem(value: 'custom', child: Text('Custom days')),
-                    DropdownMenuItem(value: 'none', child: Text('No reminder')),
-                  ],
-                  onChanged: (v) => setState(() => _cadencePreset = v ?? 'monthly'),
+                CadencePickerField(
+                  preset: _cadencePreset,
+                  onPresetChanged: (v) => setState(() => _cadencePreset = v),
+                  customDaysController: _customDays,
+                  customDaysLabel: 'Days between messages',
                 ),
-                if (_cadencePreset == 'custom') ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _customDays,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Days between messages',
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 28),
                 Text('People in this group', style: theme.textTheme.titleSmall),
                 const SizedBox(height: 4),

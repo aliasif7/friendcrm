@@ -1,29 +1,39 @@
-import '../models/contact.dart';
-import 'reach_out_texts.dart';
+/// Canonical API `updateType` values — keep in sync with
+/// `lifeUpdateTypeEnum` in services/api (contacts + share routes).
+abstract final class LifeUpdateType {
+  static const newJob = 'new_job';
+  static const promotion = 'promotion';
+  static const anniversary = 'anniversary';
+  static const birthday = 'birthday';
+  static const travel = 'travel';
+  static const other = 'other';
+
+  static const values = <String>[
+    newJob,
+    promotion,
+    anniversary,
+    birthday,
+    travel,
+    other,
+  ];
+}
 
 /// Life-update kinds: career, travel, and freeform moments (Instagram dumps, etc.).
-const lifeUpdateTypes = <String>[
-  'new_job',
-  'promotion',
-  'anniversary',
-  'birthday',
-  'travel',
-  'other',
-];
+const lifeUpdateTypes = LifeUpdateType.values;
 
 String lifeUpdateTypeLabel(String type) {
   switch (type) {
-    case 'new_job':
+    case LifeUpdateType.newJob:
       return 'New job';
-    case 'promotion':
+    case LifeUpdateType.promotion:
       return 'Promotion';
-    case 'anniversary':
+    case LifeUpdateType.anniversary:
       return 'Work anniversary';
-    case 'birthday':
+    case LifeUpdateType.birthday:
       return 'Birthday';
-    case 'travel':
+    case LifeUpdateType.travel:
       return 'Travel';
-    case 'other':
+    case LifeUpdateType.other:
       return 'Something else';
     default:
       return 'Life update';
@@ -143,32 +153,32 @@ ParsedLifeUpdate parseLifeUpdatePaste(String raw) {
   String updateType;
   if (RegExp(r'\bbirthday\b|\bhappy birthday\b|\bbday\b', caseSensitive: false)
       .hasMatch(lower)) {
-    updateType = 'birthday';
+    updateType = LifeUpdateType.birthday;
   } else if (years != null ||
       RegExp(r'work anniversary|years? at', caseSensitive: false).hasMatch(lower)) {
-    updateType = 'anniversary';
+    updateType = LifeUpdateType.anniversary;
   } else if (RegExp(
     r'\bpromot(?:ed|ion)\b|\bnew title\b|\bdirector\b|\bmanager\b',
     caseSensitive: false,
   ).hasMatch(lower)) {
-    updateType = 'promotion';
+    updateType = LifeUpdateType.promotion;
   } else if (looksLikeTravel) {
     // Before new_job: "started my Bali trip" must not become a job update.
-    updateType = 'travel';
+    updateType = LifeUpdateType.travel;
   } else if (RegExp(
     r'\bnew (?:job|role|position)\b|\bstarted (?:a new )?(?:position|role|job)\b|\bjoined\b|\bnow at\b',
     caseSensitive: false,
   ).hasMatch(lower)) {
-    updateType = 'new_job';
+    updateType = LifeUpdateType.newJob;
   } else {
-    updateType = 'other';
+    updateType = LifeUpdateType.other;
   }
 
   String summary;
   switch (updateType) {
-    case 'birthday':
+    case LifeUpdateType.birthday:
       summary = 'Birthday';
-    case 'anniversary':
+    case LifeUpdateType.anniversary:
       if (years != null && company != null) {
         summary = '$years years at $company';
       } else if (years != null) {
@@ -178,7 +188,7 @@ ParsedLifeUpdate parseLifeUpdatePaste(String raw) {
       } else {
         summary = 'Work anniversary';
       }
-    case 'promotion':
+    case LifeUpdateType.promotion:
       if (role != null && company != null) {
         summary = 'Promoted to $role at $company';
       } else if (role != null) {
@@ -188,7 +198,7 @@ ParsedLifeUpdate parseLifeUpdatePaste(String raw) {
       } else {
         summary = body.isEmpty ? 'Promotion' : _clip(body, 120);
       }
-    case 'new_job':
+    case LifeUpdateType.newJob:
       if (role != null && company != null) {
         summary = 'Started as $role at $company';
       } else if (company != null) {
@@ -198,7 +208,7 @@ ParsedLifeUpdate parseLifeUpdatePaste(String raw) {
       } else {
         summary = body.isEmpty ? 'New job' : _clip(body, 120);
       }
-    case 'travel':
+    case LifeUpdateType.travel:
       if (place != null) {
         summary = 'Went to $place';
       } else {
@@ -268,169 +278,4 @@ String? _extractTravelPlace(String body) {
     }
   }
   return null;
-}
-
-ReachOutTextOption beenAMinuteDraft(Contact contact) {
-  final first = firstNameOf(contact.name);
-  return ReachOutTextOption(
-    id: 'been_a_minute',
-    label: 'Been a minute',
-    body: 'Hey $first, it\'s been a minute. How have you been?',
-  );
-}
-
-String _updateLabel(ParsedLifeUpdate update) {
-  switch (update.updateType) {
-    case 'new_job':
-      return update.company != null ? 'About ${update.company}' : 'New job';
-    case 'promotion':
-      return update.role != null ? 'About ${update.role}' : 'Promotion';
-    case 'anniversary':
-      return update.years != null ? '${update.years} years' : 'Anniversary';
-    case 'birthday':
-      return 'Birthday';
-    case 'travel': {
-      final s = update.summary.trim();
-      if (s.toLowerCase().startsWith('went to ') && s.length > 8) {
-        return s.substring(8).trim();
-      }
-      return s.isEmpty ? 'Travel' : (s.length <= 28 ? s : '${s.substring(0, 27).trimRight()}…');
-    }
-    default:
-      final s = update.summary.trim();
-      if (s.isEmpty) return 'Your update';
-      return s.length <= 28 ? s : '${s.substring(0, 27).trimRight()}…';
-  }
-}
-
-/// Always: (1) been-a-minute default, then (2–3) drafts that name the life update.
-List<ReachOutTextOption> buildLifeUpdateTexts(
-  Contact contact,
-  ParsedLifeUpdate update,
-) {
-  final first = firstNameOf(contact.name);
-  final note = _personalNote(contact);
-  final company = update.company;
-  final role = update.role;
-  final years = update.years;
-  final label = _updateLabel(update);
-
-  final List<ReachOutTextOption> tied;
-  switch (update.updateType) {
-    case 'birthday':
-      tied = [
-        ReachOutTextOption(
-          id: 'bday_warm',
-          label: label,
-          body: note == null
-              ? 'Happy birthday $first! Hope you\'re doing something fun today. We\'re overdue for a catch-up.'
-              : 'Happy birthday $first! Hope you\'re doing something fun today. Miss our $note energy.',
-        ),
-        ReachOutTextOption(
-          id: 'bday_short',
-          label: 'Birthday hello',
-          body: 'Happy birthday $first! Hope it\'s a great one.',
-        ),
-      ];
-    case 'anniversary':
-      final yearsBit = years == null ? 'the anniversary' : '$years years';
-      final atBit = company == null ? '' : ' at $company';
-      tied = [
-        ReachOutTextOption(
-          id: 'anniv_congrats',
-          label: label,
-          body:
-              'Hey $first, saw you\'re celebrating $yearsBit$atBit. That\'s awesome. What\'s been the best part lately?',
-        ),
-        ReachOutTextOption(
-          id: 'anniv_catchup',
-          label: 'Anniversary catch-up',
-          body: note == null
-              ? 'Hey $first, congrats on $yearsBit$atBit. Coffee soon to celebrate?'
-              : 'Hey $first, congrats on $yearsBit$atBit. Still think about $note. Coffee soon to celebrate?',
-        ),
-      ];
-    case 'promotion':
-      final roleBit = role ?? 'the new role';
-      final atBit = company == null ? '' : ' at $company';
-      tied = [
-        ReachOutTextOption(
-          id: 'promo_congrats',
-          label: label,
-          body: note == null
-              ? 'Hey $first, just saw the news about $roleBit$atBit. Congrats, well deserved. Coffee soon?'
-              : 'Hey $first, just saw the news about $roleBit$atBit. Congrats, well deserved. You were great at $note. Coffee soon?',
-        ),
-        ReachOutTextOption(
-          id: 'promo_proud',
-          label: 'Proud of you',
-          body: 'Just saw you\'re $roleBit$atBit now, $first. Congrats. Proud of you.',
-        ),
-      ];
-    case 'new_job':
-      final roleBit = role;
-      final atBit = company ?? 'the new gig';
-      final detail = roleBit == null ? atBit : '$roleBit at $atBit';
-      tied = [
-        ReachOutTextOption(
-          id: 'job_congrats',
-          label: label,
-          body: note == null
-              ? 'Hey $first! Just saw you\'re at $detail now, huge congrats. Would love to hear how it\'s going.'
-              : 'Hey $first! Just saw you\'re at $detail now, huge congrats. Still into $note? Would love to hear how it\'s going.',
-        ),
-        ReachOutTextOption(
-          id: 'job_catchup',
-          label: 'Ask about it',
-          body: 'Hey $first, saw the $detail news. Want to catch up soon and tell me about it?',
-        ),
-      ];
-    case 'travel':
-      final snippet = update.summary;
-      tied = [
-        ReachOutTextOption(
-          id: 'travel_saw',
-          label: label,
-          body:
-              'Hey $first! Just saw your trip ($snippet). Looks amazing. Would love to hear the highlights.',
-        ),
-        ReachOutTextOption(
-          id: 'travel_catchup',
-          label: 'Ask about it',
-          body: note == null
-              ? 'Hey $first, saw you were traveling ($snippet). Coffee soon so I can hear about it?'
-              : 'Hey $first, saw you were traveling ($snippet). Still smiling about $note. Catch up soon?',
-        ),
-      ];
-    default:
-      final snippet = update.summary;
-      tied = [
-        ReachOutTextOption(
-          id: 'other_saw',
-          label: label,
-          body: 'Hey $first! Just saw your update ($snippet). Would love to hear more.',
-        ),
-        ReachOutTextOption(
-          id: 'other_catchup',
-          label: 'Ask about it',
-          body: note == null
-              ? 'Hey $first, saw this: $snippet. Free to catch up soon?'
-              : 'Hey $first, saw this: $snippet. Still smiling about $note. Catch up soon?',
-        ),
-      ];
-  }
-
-  return [beenAMinuteDraft(contact), ...tied].take(3).toList(growable: false);
-}
-
-String? _personalNote(Contact contact) {
-  String? pick(String? raw) {
-    if (raw == null) return null;
-    final cleaned = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (cleaned.isEmpty || cleaned.length > 40) return null;
-    if (cleaned.contains('@') || cleaned.contains('http')) return null;
-    return cleaned;
-  }
-
-  return pick(contact.howYouKnowThem) ?? pick(contact.notes);
 }

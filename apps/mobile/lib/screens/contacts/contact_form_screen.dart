@@ -11,6 +11,7 @@ import '../../services/contact_import_matcher.dart';
 import '../../services/contact_photo_picker.dart';
 import '../../state/contacts_state.dart';
 import '../../theme/warmth.dart';
+import '../../widgets/cadence_picker_field.dart';
 import '../../widgets/ember_loader.dart';
 import '../../widgets/glow_avatar.dart';
 import '../../widgets/same_person_dialog.dart';
@@ -91,16 +92,8 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
     super.dispose();
   }
 
-  int? _resolveCadence() {
-    if (_cadencePreset == 'custom') {
-      final n = int.tryParse(_customDays.text.trim());
-      if (n == null || n < 1 || n > 365) {
-        throw ApiException(422, 'validation_error', 'Custom cadence must be 1–365 days');
-      }
-      return n;
-    }
-    return cadenceDaysForPreset(_cadencePreset);
-  }
+  int? _resolveCadence() =>
+      CadencePickerField.resolve(_cadencePreset, _customDays.text);
 
   Future<void> _pickPhoto() async {
     final action = await showModalBottomSheet<String>(
@@ -378,32 +371,11 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                   onChanged: (v) => setState(() => _channel = v),
                 ),
                 const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  // ignore: deprecated_member_use
-                  value: _cadencePreset,
-                  decoration: const InputDecoration(
-                    labelText: 'Reminder rhythm',
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 'none', child: Text('No reminders')),
-                    DropdownMenuItem(value: 'weekly', child: Text('Weekly')),
-                    DropdownMenuItem(value: 'biweekly', child: Text('Biweekly')),
-                    DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
-                    DropdownMenuItem(value: 'quarterly', child: Text('Quarterly')),
-                    DropdownMenuItem(value: 'custom', child: Text('Custom days')),
-                  ],
-                  onChanged: (v) => setState(() => _cadencePreset = v ?? 'monthly'),
+                CadencePickerField(
+                  preset: _cadencePreset,
+                  onPresetChanged: (v) => setState(() => _cadencePreset = v),
+                  customDaysController: _customDays,
                 ),
-                if (_cadencePreset == 'custom') ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _customDays,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Days between hellos',
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 12),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
