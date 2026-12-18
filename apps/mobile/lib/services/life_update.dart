@@ -102,7 +102,10 @@ String? extractSourceUrl(String raw) {
 }
 
 String _stripUrls(String raw) {
-  return raw.replaceAll(_urlPattern, ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  return raw
+      .replaceAll(_urlPattern, ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
 }
 
 /// Best-effort parse of pasted LinkedIn email / post / free text.
@@ -146,7 +149,8 @@ ParsedLifeUpdate parseLifeUpdatePaste(String raw) {
 
   final place = _extractTravelPlace(body);
 
-  final looksLikeTravel = place != null ||
+  final looksLikeTravel =
+      place != null ||
       RegExp(
         r'\b(?:trip|travel(?:l?ing|ed)?|vacation|holiday|getaway|photo\s*dump|dump from|'
         r'back from|visiting|flew to|flew back|in [a-z]{3,}\s+for)\b',
@@ -154,11 +158,16 @@ ParsedLifeUpdate parseLifeUpdatePaste(String raw) {
       ).hasMatch(lower);
 
   String updateType;
-  if (RegExp(r'\bbirthday\b|\bhappy birthday\b|\bbday\b', caseSensitive: false)
-      .hasMatch(lower)) {
+  if (RegExp(
+    r'\bbirthday\b|\bhappy birthday\b|\bbday\b',
+    caseSensitive: false,
+  ).hasMatch(lower)) {
     updateType = LifeUpdateType.birthday;
   } else if (years != null ||
-      RegExp(r'work anniversary|years? at', caseSensitive: false).hasMatch(lower)) {
+      RegExp(
+        r'work anniversary|years? at',
+        caseSensitive: false,
+      ).hasMatch(lower)) {
     updateType = LifeUpdateType.anniversary;
   } else if (RegExp(
     r'\bpromot(?:ed|ion)\b|\bnew title\b|\bdirector\b|\bmanager\b',
@@ -268,19 +277,144 @@ String? _extractTravelPlace(String body) {
     if (place == null) continue;
     place = place
         .replaceAll(
-          RegExp(r'\s+(?:trip|vacation|holiday|getaway|travel)$', caseSensitive: false),
+          RegExp(
+            r'\s+(?:trip|vacation|holiday|getaway|travel)$',
+            caseSensitive: false,
+          ),
           '',
         )
         .trim();
     if (place.length >= 2 && place.length <= 40) {
       // Avoid grabbing job-ish "at Stripe" style noise as a place.
-      if (RegExp(r'^(a|an|the|my|our)$', caseSensitive: false).hasMatch(place)) {
+      if (RegExp(
+        r'^(a|an|the|my|our)$',
+        caseSensitive: false,
+      ).hasMatch(place)) {
         continue;
       }
       return place;
     }
   }
   return null;
+}
+
+const _pastTenseVerbs = <String>{
+  'broke',
+  'went',
+  'got',
+  'had',
+  'made',
+  'took',
+  'came',
+  'left',
+  'ran',
+  'won',
+  'lost',
+  'saw',
+  'bought',
+  'sold',
+  'felt',
+  'became',
+  'began',
+  'chose',
+  'drove',
+  'flew',
+  'forgot',
+  'gave',
+  'knew',
+  'met',
+  'paid',
+  'sent',
+  'spent',
+  'stood',
+  'told',
+  'thought',
+  'wore',
+  'wrote',
+  'woke',
+  'found',
+  'kept',
+  'held',
+  'built',
+  'cut',
+  'put',
+  'set',
+  'shut',
+  'hit',
+  'let',
+  'quit',
+  'read',
+  'said',
+  'sat',
+  'started',
+  'moved',
+  'adopted',
+  'finished',
+  'passed',
+  'joined',
+  'graduated',
+  'married',
+  'engaged',
+  'visited',
+  'fixed',
+  'opened',
+  'closed',
+  'launched',
+  'published',
+  'released',
+  'accepted',
+  'celebrated',
+  'returned',
+  'arrived',
+  'traveled',
+  'travelled',
+};
+
+String _lowerFirst(String value) {
+  if (value.isEmpty) return value;
+  return value[0].toLowerCase() + value.substring(1);
+}
+
+String _toSecondPerson(String summary) {
+  var s = summary
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim()
+      .replaceAll(RegExp(r'[.!?]+$'), '');
+  s = s.replaceFirst(RegExp(r'^(she|he|they)\s+', caseSensitive: false), '');
+  s = s.replaceAll(RegExp(r'\bthemselves\b', caseSensitive: false), 'yourself');
+  s = s.replaceAll(RegExp(r'\bherself\b', caseSensitive: false), 'yourself');
+  s = s.replaceAll(RegExp(r'\bhimself\b', caseSensitive: false), 'yourself');
+  s = s.replaceAll(RegExp(r'\btheir\b', caseSensitive: false), 'your');
+  s = s.replaceAll(RegExp(r'\btheirs\b', caseSensitive: false), 'yours');
+  s = s.replaceAll(RegExp(r'\bthem\b', caseSensitive: false), 'you');
+  s = s.replaceAll(RegExp(r'\bthey\b', caseSensitive: false), 'you');
+  s = s.replaceAll(RegExp(r'\bher\b', caseSensitive: false), 'your');
+  s = s.replaceAll(RegExp(r'\bhis\b', caseSensitive: false), 'your');
+  s = s.replaceAll(RegExp(r'\bshe\b', caseSensitive: false), 'you');
+  s = s.replaceAll(RegExp(r'\bhe\b', caseSensitive: false), 'you');
+  return s;
+}
+
+bool _looksLikeVerbPhrase(String summary) {
+  final first = summary.split(RegExp(r'\s+')).first.toLowerCase();
+  if (first.isEmpty) return false;
+  if (_pastTenseVerbs.contains(first)) return true;
+  return first.endsWith('ed') && first.length > 3;
+}
+
+/// Turn a stored update into a spoken clause such as "you broke your nail".
+String spokenUpdateMention(String summary) {
+  final rewritten = _toSecondPerson(summary);
+  if (rewritten.isEmpty) return 'your latest update';
+  final lower = _lowerFirst(rewritten);
+  if (RegExp(
+    r'^(you|your|yours)\b',
+    caseSensitive: false,
+  ).hasMatch(rewritten)) {
+    return lower;
+  }
+  if (_looksLikeVerbPhrase(rewritten)) return 'you $lower';
+  return 'your $lower';
 }
 
 ReachOutTextOption beenAMinuteDraft(Contact contact) {
@@ -302,19 +436,10 @@ String _updateLabel(ParsedLifeUpdate update) {
       return update.years != null ? '${update.years} years' : 'Anniversary';
     case LifeUpdateType.birthday:
       return 'Birthday';
-    case LifeUpdateType.travel: {
-      final s = update.summary.trim();
-      if (s.toLowerCase().startsWith('went to ') && s.length > 8) {
-        return s.substring(8).trim();
-      }
-      return s.isEmpty
-          ? 'Travel'
-          : (s.length <= 28 ? s : '${s.substring(0, 27).trimRight()}…');
-    }
+    case LifeUpdateType.travel:
+      return 'The trip';
     default:
-      final s = update.summary.trim();
-      if (s.isEmpty) return 'Your update';
-      return s.length <= 28 ? s : '${s.substring(0, 27).trimRight()}…';
+      return 'Your update';
   }
 }
 
@@ -379,7 +504,8 @@ List<ReachOutTextOption> buildLifeUpdateTexts(
         ReachOutTextOption(
           id: 'promo_proud',
           label: 'Proud of you',
-          body: 'Just saw you\'re $roleBit$atBit now, $first. Congrats. Proud of you.',
+          body:
+              'Just saw you\'re $roleBit$atBit now, $first. Congrats. Proud of you.',
         ),
       ];
     case LifeUpdateType.newJob:
@@ -405,40 +531,41 @@ List<ReachOutTextOption> buildLifeUpdateTexts(
         ReachOutTextOption(
           id: 'job_catchup',
           label: 'Ask about it',
-          body: 'Hey $first, saw the $detail news. Want to catch up soon and tell me about it?',
+          body:
+              'Hey $first, saw the $detail news. Want to catch up soon and tell me about it?',
         ),
       ];
     case LifeUpdateType.travel:
-      final snippet = update.summary;
+      final mention = spokenUpdateMention(update.summary);
       tied = [
         ReachOutTextOption(
           id: 'travel_saw',
           label: label,
           body:
-              'Hey $first! Just saw your trip ($snippet). Looks amazing. Would love to hear the highlights.',
+              'Hey $first! I saw $mention. Looks amazing. Would love to hear the highlights.',
         ),
         ReachOutTextOption(
           id: 'travel_catchup',
           label: 'Ask about it',
           body: note == null
-              ? 'Hey $first, saw you were traveling ($snippet). Coffee soon so I can hear about it?'
-              : 'Hey $first, saw you were traveling ($snippet). Still smiling about $note. Catch up soon?',
+              ? 'Hey $first, I saw $mention. Coffee soon so I can hear about it?'
+              : 'Hey $first, I saw $mention. Still smiling about $note. Catch up soon?',
         ),
       ];
     default:
-      final snippet = update.summary;
+      final mention = spokenUpdateMention(update.summary);
       tied = [
         ReachOutTextOption(
           id: 'other_saw',
           label: label,
-          body: 'Hey $first! Just saw your update ($snippet). Would love to hear more.',
+          body: 'Hey $first! I saw $mention. Would love to hear more.',
         ),
         ReachOutTextOption(
           id: 'other_catchup',
           label: 'Ask about it',
           body: note == null
-              ? 'Hey $first, saw this: $snippet. Free to catch up soon?'
-              : 'Hey $first, saw this: $snippet. Still smiling about $note. Catch up soon?',
+              ? 'Hey $first, I saw $mention. Free to catch up soon?'
+              : 'Hey $first, I saw $mention. Still smiling about $note. Catch up soon?',
         ),
       ];
   }

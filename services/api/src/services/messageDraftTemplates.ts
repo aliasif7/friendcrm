@@ -8,6 +8,121 @@ function firstNameOf(name: string): string {
   return token || "there";
 }
 
+const PAST_TENSE_VERBS = new Set([
+  "broke",
+  "went",
+  "got",
+  "had",
+  "made",
+  "took",
+  "came",
+  "left",
+  "ran",
+  "won",
+  "lost",
+  "saw",
+  "bought",
+  "sold",
+  "felt",
+  "became",
+  "began",
+  "chose",
+  "drove",
+  "flew",
+  "forgot",
+  "gave",
+  "knew",
+  "met",
+  "paid",
+  "sent",
+  "spent",
+  "stood",
+  "told",
+  "thought",
+  "wore",
+  "wrote",
+  "woke",
+  "found",
+  "kept",
+  "held",
+  "built",
+  "cut",
+  "put",
+  "set",
+  "shut",
+  "hit",
+  "let",
+  "quit",
+  "read",
+  "said",
+  "sat",
+  "started",
+  "moved",
+  "adopted",
+  "finished",
+  "passed",
+  "joined",
+  "graduated",
+  "married",
+  "engaged",
+  "visited",
+  "fixed",
+  "opened",
+  "closed",
+  "launched",
+  "published",
+  "released",
+  "accepted",
+  "celebrated",
+  "returned",
+  "arrived",
+  "traveled",
+  "travelled",
+]);
+
+function lowerFirst(value: string): string {
+  if (!value) return value;
+  return value.charAt(0).toLowerCase() + value.slice(1);
+}
+
+/** Rewrite a logged note so it can be spoken to the friend. */
+function toSecondPerson(summary: string): string {
+  let s = summary.replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "");
+  s = s.replace(/^(she|he|they)\s+/i, "");
+  s = s.replace(/\bthemselves\b/gi, "yourself");
+  s = s.replace(/\bherself\b/gi, "yourself");
+  s = s.replace(/\bhimself\b/gi, "yourself");
+  s = s.replace(/\btheir\b/gi, "your");
+  s = s.replace(/\btheirs\b/gi, "yours");
+  s = s.replace(/\bthem\b/gi, "you");
+  s = s.replace(/\bthey\b/gi, "you");
+  s = s.replace(/\bher\b/gi, "your");
+  s = s.replace(/\bhis\b/gi, "your");
+  s = s.replace(/\bshe\b/gi, "you");
+  s = s.replace(/\bhe\b/gi, "you");
+  return s;
+}
+
+function looksLikeVerbPhrase(summary: string): boolean {
+  const first = summary.split(/\s+/)[0]?.toLowerCase() ?? "";
+  if (!first) return false;
+  if (PAST_TENSE_VERBS.has(first)) return true;
+  return first.endsWith("ed") && first.length > 3;
+}
+
+/**
+ * Turn a stored update into a spoken clause: "you broke your nail…"
+ * or "your new apartment…", never a raw parenthetical quote.
+ */
+export function spokenUpdateMention(summary: string): string {
+  const rewritten = toSecondPerson(summary);
+  if (!rewritten) return "your latest update";
+  const lower = lowerFirst(rewritten);
+  if (/^(you|your|yours)\b/i.test(rewritten)) return lower;
+  if (looksLikeVerbPhrase(rewritten)) return `you ${lower}`;
+  return `your ${lower}`;
+}
+
 function personalNote(contact: Contact): string | null {
   const pick = (raw: string | null | undefined) => {
     if (!raw) return null;
@@ -39,17 +154,10 @@ function updateLabel(update: LifeUpdateDraftInput): string {
       return update.years != null ? `${update.years} years` : "Anniversary";
     case "birthday":
       return "Birthday";
-    case "travel": {
-      const s = update.summary.trim();
-      if (s.toLowerCase().startsWith("went to ") && s.length > 8) {
-        return s.slice(8).trim();
-      }
-      return s.length <= 28 ? s || "Travel" : `${s.slice(0, 27).trim()}…`;
-    }
-    default: {
-      const s = update.summary.trim();
-      return s.length <= 28 ? s || "Your update" : `${s.slice(0, 27).trim()}…`;
-    }
+    case "travel":
+      return "The trip";
+    default:
+      return "Your update";
   }
 }
 
@@ -135,36 +243,40 @@ function updateTiedDrafts(
         },
       ];
     }
-    case "travel":
+    case "travel": {
+      const mention = spokenUpdateMention(update.summary);
       return [
         {
           id: "travel_saw",
           label,
-          body: `Hey ${first}! Just saw your trip (${update.summary}). Looks amazing. Would love to hear the highlights.`,
+          body: `Hey ${first}! I saw ${mention}. Looks amazing. Would love to hear the highlights.`,
         },
         {
           id: "travel_catchup",
           label: "Ask about it",
           body: note
-            ? `Hey ${first}, saw you were traveling (${update.summary}). Still smiling about ${note}. Catch up soon?`
-            : `Hey ${first}, saw you were traveling (${update.summary}). Coffee soon so I can hear about it?`,
+            ? `Hey ${first}, I saw ${mention}. Still smiling about ${note}. Catch up soon?`
+            : `Hey ${first}, I saw ${mention}. Coffee soon so I can hear about it?`,
         },
       ];
-    default:
+    }
+    default: {
+      const mention = spokenUpdateMention(update.summary);
       return [
         {
           id: "other_saw",
           label,
-          body: `Hey ${first}! Just saw your update (${update.summary}). Would love to hear more.`,
+          body: `Hey ${first}! I saw ${mention}. Would love to hear more.`,
         },
         {
           id: "other_catchup",
           label: "Ask about it",
           body: note
-            ? `Hey ${first}, saw this: ${update.summary}. Still smiling about ${note}. Catch up soon?`
-            : `Hey ${first}, saw this: ${update.summary}. Free to catch up soon?`,
+            ? `Hey ${first}, I saw ${mention}. Still smiling about ${note}. Catch up soon?`
+            : `Hey ${first}, I saw ${mention}. Free to catch up soon?`,
         },
       ];
+    }
   }
 }
 
@@ -195,13 +307,17 @@ export function mergeWithBeenAMinute(
   const customs = custom
     .filter((o) => {
       const body = o.body.toLowerCase();
-      return !body.includes("been a minute") && o.body.trim().length > 0;
+      return (
+        !body.includes("been a minute") &&
+        o.body.trim().length > 0 &&
+        !draftLooksUnnatural(o.body, update.summary)
+      );
     })
     .slice(0, 2)
     .map((o, i) => ({
       ...o,
       id: o.id || `ai_update_${i + 1}`,
-      label: (o.label || updateLabel(update)).trim().slice(0, 40),
+      label: friendlyDraftLabel(o.label, updateLabel(update)),
     }));
 
   while (customs.length < 2) {
@@ -213,6 +329,70 @@ export function mergeWithBeenAMinute(
   return [defaultOpt, ...customs].slice(0, 3);
 }
 
+/** True when a draft quotes the raw update or uses stiff "saw this:" phrasing. */
+export function draftLooksUnnatural(body: string, summary: string): boolean {
+  if (/\bsaw this:/i.test(body)) return true;
+  const trimmed = summary.trim();
+  if (!trimmed) return false;
+  if (body.includes(`(${trimmed})`)) return true;
+  if (trimmed.length > 28) {
+    const clipped = `${trimmed.slice(0, 27).trim()}…`;
+    if (body.includes(clipped) || body.includes(`${clipped.replace("…", "...")}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function friendlyDraftLabel(label: string | undefined, fallback: string): string {
+  const trimmed = (label ?? "").trim();
+  if (!trimmed) return fallback;
+  if (trimmed.includes("…") || trimmed.includes("...")) return fallback;
+  return trimmed.slice(0, 40);
+}
+
 export function personalNoteForPrompt(contact: Contact): string | null {
   return personalNote(contact);
+}
+
+export function buildMessageDraftPrompt(
+  contact: Contact,
+  update: LifeUpdateDraftInput,
+): string {
+  const note = personalNoteForPrompt(contact);
+  return `Write exactly 2 short SMS texts about a life update the user just logged for a friend.
+We already add a separate generic "it's been a minute" hello. Do NOT write that.
+
+Friend name: ${contact.name}
+Update type: ${update.updateType}
+Update summary: ${update.summary}
+${update.role ? `Role: ${update.role}` : ""}
+${update.company ? `Company: ${update.company}` : ""}
+${update.years != null ? `Years: ${update.years}` : ""}
+How they know them / notes: ${note || "(none)"}
+
+Rules:
+- Write ordinary spoken sentences a person would actually send, as if texting this friend
+- Warm, specific, casual, short: 1 to 3 sentences each
+- EVERY message MUST mention this update in natural speech (role, company, years, birthday, or what happened) so it is obvious why this draft exists
+- Speak TO the friend in second person ("you", "your"). If the summary is written in third person, rewrite it. Example: "Broke her nail and then fixed it" becomes "you broke your nail and then fixed it"
+- NEVER paste the raw update in parentheses
+- NEVER use stiff lead-ins like "saw this:", "Just saw your update (", or a quoted fragment of the note
+- NEVER clip the update into a fragment or add an ellipsis
+- Label should be a short human phrase (e.g. "About Stripe", "Birthday", "Your update", "Ask about it"), never a truncated copy of the summary
+- Optionally weave in one personal detail from notes when present
+- No corporate tone, no "I hope this message finds you well", no em dashes
+- No generic "been a minute" / "how have you been" only messages
+- End with a light optional hook (question or catch-up), never pressure
+
+Good:
+- "Hey Aeshnah, I saw you broke your nail and then fixed it. How is it now?"
+- "Hey Aeshnah! Heard you got that nail fixed. Would love to hear how it went."
+
+Bad:
+- "Hey Aeshnah! Just saw your update (Broke her nail and then fixed it). Would love to hear more."
+- "Hey Aeshnah, saw this: Broke her nail and then fixed it. Still smiling about hinge. Catch up soon?"
+
+Return ONLY valid JSON of the form:
+{"options":[{"label":"...","body":"..."},{"label":"...","body":"..."}]}`;
 }
