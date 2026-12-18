@@ -8,6 +8,7 @@ import '../../services/api_client.dart';
 import '../../services/life_update.dart';
 import '../../services/share_ingest.dart';
 import '../../state/contacts_state.dart';
+import '../../widgets/share_who_picker.dart';
 
 /// Confirm a LinkedIn/Instagram share → match friend → save update + profile/handle.
 class ShareIngestScreen extends StatefulWidget {
@@ -27,7 +28,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
   ShareExtract? _extract;
   List<ShareMatch> _matches = const [];
   Contact? _selected;
-  String _updateType = 'other';
+  String _updateType = LifeUpdateType.other;
   final _summaryCtrl = TextEditingController();
   final _linkedinCtrl = TextEditingController();
   final _instagramCtrl = TextEditingController();
@@ -252,9 +253,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Saved ${result.contact.name}\'s update. Drafts are ready on their page.',
-          ),
+          content: Text('Saved ${result.contact.name}\'s update on their timeline.'),
         ),
       );
       context.go('/contacts/${result.contact.id}');
@@ -403,108 +402,16 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
           ],
           if (hasResult) ...[
             const SizedBox(height: 28),
-            Text('Who is this?', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _personCtrl,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Type a name to find them',
-                hintText: 'Search your people',
-                prefixIcon: Icon(Icons.search),
-              ),
-            ),
+            // _personQueryTick forces rebuild as the name field changes.
             Builder(
               builder: (context) {
-                // Rebuilds when the name field changes (_personQueryTick).
                 final _ = _personQueryTick;
-                final query = _personCtrl.text.trim();
-                final allContacts = context.watch<ContactsState>().active;
-                final typedMatches =
-                    contactsMatchingNameQuery(query, allContacts);
-                final reasonById = {
-                  for (final m in _matches) m.contact.id: m.reasonLabel,
-                };
-                final seen = <String>{};
-                final rows = <({Contact contact, String subtitle})>[];
-
-                void addRow(Contact contact, String subtitle) {
-                  if (seen.contains(contact.id)) return;
-                  seen.add(contact.id);
-                  rows.add((contact: contact, subtitle: subtitle));
-                }
-
-                if (query.isEmpty) {
-                  for (final m in _matches) {
-                    addRow(m.contact, m.reasonLabel);
-                  }
-                } else {
-                  for (final c in typedMatches) {
-                    addRow(
-                      c,
-                      reasonById[c.id] ??
-                          (c.instagramHandle != null &&
-                                  c.instagramHandle!.isNotEmpty
-                              ? '@${c.instagramHandle}'
-                              : 'In your people'),
-                    );
-                  }
-                }
-
-                if (rows.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      query.isEmpty
-                          ? 'No close match yet. Type a name to search your people, or create them.'
-                          : 'No one named “$query” yet. Create them below, or try another spelling.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  );
-                }
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 12),
-                    Text(
-                      query.isEmpty ? 'Suggested matches' : 'Matching people',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ...rows.map((row) {
-                      final selected = _selected?.id == row.contact.id;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          selected: selected,
-                          selectedTileColor:
-                              theme.colorScheme.primary.withValues(alpha: 0.08),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            side: BorderSide(
-                              color: selected
-                                  ? theme.colorScheme.primary
-                                  : theme.colorScheme.outlineVariant,
-                            ),
-                          ),
-                          title: Text(row.contact.name),
-                          subtitle: Text(row.subtitle),
-                          trailing: selected
-                              ? Icon(
-                                  Icons.check_circle,
-                                  color: theme.colorScheme.primary,
-                                )
-                              : null,
-                          onTap: () => _selectContact(row.contact),
-                        ),
-                      );
-                    }),
-                  ],
+                return ShareWhoPicker(
+                  personController: _personCtrl,
+                  matches: _matches,
+                  contacts: context.watch<ContactsState>().active,
+                  selected: _selected,
+                  onSelect: _selectContact,
                 );
               },
             ),

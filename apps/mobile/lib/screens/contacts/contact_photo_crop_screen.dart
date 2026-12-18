@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 
+import '../../services/contact_photo_picker.dart';
 import '../../widgets/ember_loader.dart';
 
 /// Square crop step shown after gallery/camera pick, before the photo is saved.
@@ -104,8 +105,7 @@ class _ContactPhotoCropScreenState extends State<ContactPhotoCropScreen> {
       );
       final jpg = img.encodeJpg(resized, quality: 65);
       final encoded = base64Encode(jpg);
-      // Matches ContactPhotoPicker.maxBase64Length (~180KB binary).
-      if (encoded.length > 240000) {
+      if (encoded.length > ContactPhotoPicker.maxBase64Length) {
         throw StateError(
           'That photo is still a bit large. Try a simpler image.',
         );

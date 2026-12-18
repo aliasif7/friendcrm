@@ -1,30 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:friend_crm/models/contact.dart';
 import 'package:friend_crm/services/life_update.dart';
-
-Contact _contact({
-  String name = 'Jordan Lee',
-  String? howYouKnowThem = 'Old coworker from Acme',
-  String? notes,
-}) {
-  final now = DateTime.utc(2026, 12, 16);
-  return Contact(
-    id: 'c1',
-    name: name,
-    howYouKnowThem: howYouKnowThem,
-    notes: notes,
-    warmth: 'warm',
-    createdAt: now,
-    updatedAt: now,
-  );
-}
 
 void main() {
   test('parseLifeUpdatePaste detects new job with role and company', () {
     final parsed = parseLifeUpdatePaste(
       'Jordan Lee started a new position as PM at Stripe https://www.linkedin.com/in/jordan',
     );
-    expect(parsed.updateType, 'new_job');
+    expect(parsed.updateType, LifeUpdateType.newJob);
     expect(parsed.role, 'PM');
     expect(parsed.company, 'Stripe');
     expect(parsed.summary, contains('Stripe'));
@@ -33,7 +15,7 @@ void main() {
 
   test('parseLifeUpdatePaste detects birthday', () {
     final parsed = parseLifeUpdatePaste('Wish Jordan a happy birthday');
-    expect(parsed.updateType, 'birthday');
+    expect(parsed.updateType, LifeUpdateType.birthday);
     expect(parsed.summary, 'Birthday');
   });
 
@@ -41,53 +23,27 @@ void main() {
     final parsed = parseLifeUpdatePaste(
       'Jordan is celebrating 5 years at Figma',
     );
-    expect(parsed.updateType, 'anniversary');
+    expect(parsed.updateType, LifeUpdateType.anniversary);
     expect(parsed.years, 5);
     expect(parsed.company, 'Figma');
     expect(parsed.summary, '5 years at Figma');
-  });
-
-  test('buildLifeUpdateTexts leads with been a minute then update-tied drafts', () {
-    final contact = _contact();
-    final parsed = parseLifeUpdatePaste(
-      'Jordan started a new position as PM at Stripe',
-    );
-    final options = buildLifeUpdateTexts(contact, parsed);
-    expect(options.length, 3);
-    expect(options.first.id, 'been_a_minute');
-    expect(options.first.body.toLowerCase(), contains('been a minute'));
-    expect(options[1].body.contains('Stripe') || options[1].body.contains('PM'), isTrue);
-    expect(options[2].body.contains('Stripe') || options[2].body.contains('PM'), isTrue);
-    for (final o in options) {
-      expect(o.body.contains('—'), isFalse);
-    }
-  });
-
-  test('buildLifeUpdateTexts birthday keeps been a minute first', () {
-    final options = buildLifeUpdateTexts(
-      _contact(name: 'Alex Rivera', howYouKnowThem: 'College roommate'),
-      parseLifeUpdatePaste('Happy birthday Alex'),
-    );
-    expect(options.first.id, 'been_a_minute');
-    expect(options[1].body.toLowerCase(), contains('birthday'));
-    expect(options[1].body, contains('Alex'));
   });
 
   test('parseLifeUpdatePaste detects travel dump as Went to place', () {
     final parsed = parseLifeUpdatePaste(
       'photo dump from Bali trip https://www.instagram.com/p/xyz/',
     );
-    expect(parsed.updateType, 'travel');
+    expect(parsed.updateType, LifeUpdateType.travel);
     expect(parsed.summary, 'Went to Bali');
     expect(parsed.sourceUrl, contains('instagram.com'));
   });
 
   test('parseLifeUpdatePaste freeform other keeps the typed moment', () {
     final parsed = parseLifeUpdatePaste('Adopted a puppy named Mochi');
-    expect(parsed.updateType, 'other');
+    expect(parsed.updateType, LifeUpdateType.other);
     expect(parsed.summary, 'Adopted a puppy named Mochi');
-    expect(lifeUpdateTypeLabel('other'), 'Something else');
-    expect(lifeUpdateTypeLabel('travel'), 'Travel');
+    expect(lifeUpdateTypeLabel(LifeUpdateType.other), 'Something else');
+    expect(lifeUpdateTypeLabel(LifeUpdateType.travel), 'Travel');
   });
 
   test('lifeUpdateSourceFromUrl tags LinkedIn, Instagram, and manual', () {

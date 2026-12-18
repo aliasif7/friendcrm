@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -40,17 +37,10 @@ class ContactPhotoPicker {
     return Navigator.of(context).push<String>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => ContactPhotoCropScreen(imageBytes: Uint8List.fromList(bytes)),
+        builder: (_) => ContactPhotoCropScreen(
+          imageBytes: Uint8List.fromList(bytes),
+        ),
       ),
     );
-  }
-
-  /// Encodes already-cropped JPEG bytes (tests / alternate paths).
-  static String encodeJpegBase64(Uint8List jpegBytes) {
-    final encoded = base64Encode(jpegBytes);
-    if (encoded.length > maxBase64Length) {
-      throw StateError('That photo is still a bit large. Try a simpler image.');
-    }
-    return encoded;
   }
 }

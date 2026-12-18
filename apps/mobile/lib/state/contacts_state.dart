@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import '../models/contact.dart';
 import '../services/api_client.dart';
-import '../services/reach_out_texts.dart';
 import '../services/share_ingest.dart';
 
 class ContactsState extends ChangeNotifier {
@@ -158,20 +157,6 @@ class ContactsState extends ChangeNotifier {
     return contact;
   }
 
-  /// Creates several people, refreshing Home / People once at the end.
-  Future<List<Contact>> createContacts(
-    List<Map<String, dynamic>> bodies,
-  ) async {
-    final created = <Contact>[];
-    for (final body in bodies) {
-      created.add(await createContact(body, refreshLists: false));
-    }
-    if (created.isNotEmpty) {
-      await Future.wait([refreshHome(), refreshContacts()]);
-    }
-    return created;
-  }
-
   Future<Contact> updateContact(String id, Map<String, dynamic> body) async {
     final json = await _client.request('PATCH', '/contacts/$id', body: body);
     final contact = Contact.fromJson(json['contact'] as Map<String, dynamic>);
@@ -271,42 +256,6 @@ class ContactsState extends ChangeNotifier {
       },
     );
     return ReachOutEvent.fromJson(json['reachOut'] as Map<String, dynamic>);
-  }
-
-  /// AI (or template) SMS drafts for a life update.
-  Future<({List<ReachOutTextOption> options, String source})> fetchMessageDrafts(
-    String id, {
-    required String summary,
-    required String updateType,
-    String? company,
-    String? role,
-    int? years,
-  }) async {
-    final json = await _client.request(
-      'POST',
-      '/contacts/$id/message-drafts',
-      body: {
-        'kind': 'life_update',
-        'summary': summary,
-        'updateType': updateType,
-        if (company != null && company.isNotEmpty) 'company': company,
-        if (role != null && role.isNotEmpty) 'role': role,
-        'years': ?years,
-      },
-    );
-    final source = json['source'] as String? ?? 'template';
-    final options = ((json['options'] as List?) ?? [])
-        .map((e) {
-          final m = e as Map<String, dynamic>;
-          return ReachOutTextOption(
-            id: m['id'] as String? ?? 'opt',
-            label: m['label'] as String? ?? 'Suggestion',
-            body: m['body'] as String? ?? '',
-          );
-        })
-        .where((o) => o.body.trim().isNotEmpty)
-        .toList();
-    return (options: options, source: source);
   }
 
   Future<Contact> snooze(String id, int days) async {
