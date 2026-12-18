@@ -10,6 +10,7 @@ import '../../state/groups_state.dart';
 import '../../theme/warmth.dart';
 import '../../widgets/ember_loader.dart';
 import '../../widgets/glow_avatar.dart';
+import '../../widgets/snooze_sheet.dart';
 
 class GroupDetailScreen extends StatefulWidget {
   const GroupDetailScreen({super.key, required this.groupId});
@@ -62,33 +63,12 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   }
 
   Future<void> _snooze() async {
-    final days = await showModalBottomSheet<int>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            ListTile(
-              title: const Text('Remind me tomorrow'),
-              onTap: () => Navigator.pop(ctx, 1),
-            ),
-            ListTile(
-              title: const Text('In three days'),
-              onTap: () => Navigator.pop(ctx, 3),
-            ),
-            ListTile(
-              title: const Text('Next week'),
-              onTap: () => Navigator.pop(ctx, 7),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
+    final days = await showSnoozeSheet(context, cadenceDays: _group?.cadenceDays);
     if (days == null || !mounted) return;
-    await context.read<GroupsState>().snooze(widget.groupId, days);
-    await context.read<ContactsState>().refreshHome();
+    final groups = context.read<GroupsState>();
+    final contacts = context.read<ContactsState>();
+    await groups.snooze(widget.groupId, days);
+    await contacts.refreshHome();
     await _reload();
   }
 

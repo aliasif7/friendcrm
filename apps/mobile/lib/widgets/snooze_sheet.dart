@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// Picks snooze duration: 1, 3, or 7 days. Returns null if dismissed.
-Future<int?> showSnoozeSheet(BuildContext context) {
+import '../theme/warm_copy.dart';
+
+/// Picks a defer length. [cadenceDays] adds “until the next reminder”.
+/// Returns null if dismissed. Does not log that you talked.
+Future<int?> showSnoozeSheet(BuildContext context, {int? cadenceDays}) {
+  final rhythm = cadenceRhythmLabel(cadenceDays);
   return showModalBottomSheet<int>(
     context: context,
     builder: (ctx) => SafeArea(
@@ -13,6 +17,16 @@ Future<int?> showSnoozeSheet(BuildContext context) {
             title: Text('Remind me later'),
             subtitle: Text('Defers the nudge — does not log that you talked'),
           ),
+          if (cadenceDays != null)
+            ListTile(
+              title: const Text('Until the next reminder'),
+              subtitle: Text(
+                rhythm == null
+                    ? 'In $cadenceDays days, based on how often you check in'
+                    : '$rhythm · in $cadenceDays days',
+              ),
+              onTap: () => Navigator.pop(ctx, cadenceDays),
+            ),
           ListTile(
             title: const Text('Remind me tomorrow'),
             onTap: () => Navigator.pop(ctx, 1),
@@ -35,5 +49,6 @@ Future<int?> showSnoozeSheet(BuildContext context) {
 String snoozeLabel(int days) {
   if (days == 1) return 'tomorrow';
   if (days == 3) return 'in three days';
-  return 'next week';
+  if (days == 7) return 'next week';
+  return 'in $days days';
 }

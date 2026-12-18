@@ -70,7 +70,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _quickSnooze(Contact contact) async {
     if (contact.cadenceDays == null) return;
-    final days = await showSnoozeSheet(context);
+    final days = await showSnoozeSheet(context, cadenceDays: contact.cadenceDays);
     if (days == null || !mounted) return;
     try {
       await context.read<ContactsState>().snooze(contact.id, days);
