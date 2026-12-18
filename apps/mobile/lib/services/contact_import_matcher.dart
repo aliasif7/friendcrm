@@ -1,3 +1,4 @@
+import '../models/cadence.dart';
 import '../models/contact.dart';
 import '../models/device_contact_candidate.dart';
 
@@ -214,7 +215,7 @@ List<ImportMatch> matchDeviceContacts({
 
 /// Body for POST /contacts from a device candidate.
 ///
-/// Defaults to a monthly reminder rhythm so imported people land on Home
+/// Defaults to a six-month reminder rhythm so imported people land on Home
 /// with a clear cadence. Users can change it later.
 Map<String, dynamic> emberBodyFromDeviceContact(DeviceContactCandidate c) {
   final email = normalizeEmailKey(c.email);
@@ -237,7 +238,7 @@ Map<String, dynamic> emberBodyFromDeviceContact(DeviceContactCandidate c) {
     'email': email,
     'phone': phoneValue,
     'preferredChannel': channel,
-    'cadenceDays': 30,
+    'cadenceDays': kDefaultContactCadenceDays,
   };
 }
 

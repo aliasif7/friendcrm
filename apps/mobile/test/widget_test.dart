@@ -222,7 +222,10 @@ void main() {
     expect(kCadencePresets['biweekly'], 14);
     expect(kCadencePresets['monthly'], 30);
     expect(kCadencePresets['quarterly'], 90);
+    expect(kCadencePresets['semiannual'], 180);
+    expect(kDefaultContactCadenceDays, 180);
     expect(cadencePresetForDays(30), 'monthly');
+    expect(cadencePresetForDays(180), 'semiannual');
     expect(cadencePresetForDays(12), 'custom');
     expect(cadenceDaysForPreset('none'), isNull);
     expect(cadenceDaysForPreset('weekly'), 7);
@@ -302,6 +305,7 @@ void main() {
     expect(preferredChannelLabel('text'), 'Text');
     expect(preferredChannelLabel('email'), 'Email');
     expect(cadenceRhythmLabel(30), 'Monthly');
+    expect(cadenceRhythmLabel(180), 'Every 6 months');
     expect(cadenceRhythmLabel(14), 'Every 2 weeks');
     expect(cadenceRhythmLabel(45), 'Every 45 days');
     expect(

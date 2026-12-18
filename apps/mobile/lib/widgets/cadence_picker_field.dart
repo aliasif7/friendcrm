@@ -44,9 +44,10 @@ class CadencePickerField extends StatelessWidget {
             DropdownMenuItem(value: 'biweekly', child: Text('Every two weeks')),
             DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
             DropdownMenuItem(value: 'quarterly', child: Text('Quarterly')),
+            DropdownMenuItem(value: 'semiannual', child: Text('Every 6 months')),
             DropdownMenuItem(value: 'custom', child: Text('Custom days')),
           ],
-          onChanged: (v) => onPresetChanged(v ?? 'monthly'),
+          onChanged: (v) => onPresetChanged(v ?? kDefaultContactCadencePreset),
         ),
         if (preset == 'custom') ...[
           const SizedBox(height: 12),
