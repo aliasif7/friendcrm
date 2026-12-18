@@ -54,7 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
       } else if (result.action == ReachOutTextAction.sent) {
         messenger.showSnackBar(
           SnackBar(
-            content: Text('Messages opened for ${contact.name}. Noted that hello.'),
+            content: Text('Messages opened for ${contact.name}. Noted that check-in.'),
           ),
         );
       } else {

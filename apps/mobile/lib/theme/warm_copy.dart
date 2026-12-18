@@ -42,13 +42,13 @@ String suggestedNudge(Contact contact, {DateTime? now}) {
   final bucket = contact.homeBucket;
   if (bucket == 'upcoming') {
     final left = timeUntilReachOut(contact, now: now);
-    return left.isEmpty ? 'A hello soon would be lovely' : 'Hello $left';
+    return left.isEmpty ? 'A check-in soon would be lovely' : 'Next check-in $left';
   }
   if (bucket == 'overdue' || contact.warmth == 'never') {
     return "It's been a while with ${contact.name}";
   }
   if (bucket == 'due' || contact.warmth == 'due') {
-    return 'A good moment to say hello';
+    return 'A good moment to check in';
   }
   if (contact.warmth == 'no_cadence' || contact.cadenceDays == null) {
     return 'No reminder set — reach out whenever it feels right';
@@ -60,9 +60,9 @@ String suggestedNudge(Contact contact, {DateTime? now}) {
   final glow = glowWarmthFor(warmth: contact.warmth, homeBucket: contact.homeBucket);
   switch (glow) {
     case GlowWarmth.warm:
-      return 'A good moment to say hello';
+      return 'A good moment to check in';
     case GlowWarmth.cooling:
-      return 'A hello soon would be lovely';
+      return 'A check-in soon would be lovely';
     case GlowWarmth.cold:
       return 'Connection feels steady';
   }

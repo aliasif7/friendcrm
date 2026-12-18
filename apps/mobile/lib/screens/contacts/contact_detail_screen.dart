@@ -604,7 +604,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      Text('Hellos and reminders', style: theme.textTheme.titleMedium),
+                      Text('Check-ins and reminders', style: theme.textTheme.titleMedium),
                       const SizedBox(height: 8),
                       ReachOutChart(events: _history),
                     ],
@@ -680,7 +680,7 @@ class _HelloLoggedBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Hello noted',
+                    'Check-in noted',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -716,7 +716,7 @@ class _HelloLoggedBanner extends StatelessWidget {
     if (cadenceDays != null) {
       return 'Next nudge resets to every $cadenceDays days from today';
     }
-    return 'Last hello updated to today';
+    return 'Last check-in updated to today';
   }
 
   bool _sameDay(DateTime a, DateTime b) {
@@ -749,8 +749,8 @@ class _ReachOutNoteDialogState extends State<_ReachOutNoteDialog> {
     final theme = Theme.of(context);
     final cadence = widget.cadenceDays;
     final explanation = cadence == null
-        ? 'This marks today as your last hello with them.'
-        : 'This marks today as your last hello and moves the next nudge '
+        ? 'This marks today as your last check-in with them.'
+        : 'This marks today as your last check-in and moves the next nudge '
             '$cadence days out.';
 
     return AlertDialog(
@@ -783,7 +783,7 @@ class _ReachOutNoteDialogState extends State<_ReachOutNoteDialog> {
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _noteCtrl.text.trim()),
-          child: const Text('Save hello'),
+          child: const Text('Save check-in'),
         ),
       ],
     );
