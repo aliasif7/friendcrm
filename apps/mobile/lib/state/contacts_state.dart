@@ -263,6 +263,14 @@ class ContactsState extends ChangeNotifier {
     return ReachOutEvent.fromJson(json['reachOut'] as Map<String, dynamic>);
   }
 
+  /// Remove one saved life update. Does not change cadence.
+  Future<void> deleteLifeUpdate(String contactId, String eventId) async {
+    await _client.request(
+      'DELETE',
+      '/contacts/$contactId/life-updates/$eventId',
+    );
+  }
+
   /// AI (or template) SMS drafts for a life update.
   Future<({List<ReachOutTextOption> options, String source})> fetchMessageDrafts(
     String id, {
