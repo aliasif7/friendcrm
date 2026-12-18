@@ -7,7 +7,11 @@ import 'package:provider/provider.dart';
 import '../../models/contact.dart';
 import '../../services/api_client.dart';
 import '../../services/contact_photo_picker.dart';
+import '../../services/life_update.dart';
+import '../../services/reach_out_texts.dart';
+import '../../services/sms_launcher.dart';
 import '../../state/contacts_state.dart';
+import '../../theme/ember_theme.dart';
 import '../../theme/warm_copy.dart';
 import '../../theme/warmth.dart';
 import '../../widgets/ember_loader.dart';
@@ -15,6 +19,7 @@ import '../../widgets/glow_avatar.dart';
 import '../../widgets/life_update_sheet.dart';
 import '../../widgets/life_updates_section.dart';
 import '../../widgets/reach_out_chart.dart';
+import '../../widgets/reach_out_text_sheet.dart';
 import '../../widgets/snooze_sheet.dart';
 
 class ContactDetailScreen extends StatefulWidget {
@@ -33,12 +38,25 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
   String? _error;
   bool _pulse = false;
   bool _savingPhoto = false;
+  bool _preparingMessage = false;
+  bool _helloLoggedVisible = false;
+  bool _highlightCadence = false;
+  Key _helloBannerKey = UniqueKey();
+  DateTime? _previousNextDue;
+  DateTime? _updatedNextDue;
   final _photoPicker = ContactPhotoPicker();
+  final _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _reload();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _reload({bool quiet = false}) async {
@@ -67,10 +85,152 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
     }
   }
 
+  Future<void> _pulseAvatar() async {
+    if (!mounted) return;
+    setState(() => _pulse = true);
+    Future<void>.delayed(const Duration(milliseconds: 700), () {
+      if (mounted) setState(() => _pulse = false);
+    });
+  }
+
+  /// Reload + pulse + in-page banner so “next nudge” change is obvious.
+  Future<void> _celebrateHelloLogged() async {
+    final before = _contact?.nextDueAt;
+    await _reload();
+    await _pulseAvatar();
+    if (!mounted) return;
+    final after = _contact?.nextDueAt;
+    setState(() {
+      _previousNextDue = before;
+      _updatedNextDue = after;
+      _helloBannerKey = UniqueKey();
+      _helloLoggedVisible = true;
+      _highlightCadence = true;
+    });
+    // Bring the confirmation + next-due chip into view after the dialog closes.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        0,
+        duration: EmberTheme.motion,
+        curve: EmberTheme.motionCurve,
+      );
+    });
+    Future<void>.delayed(const Duration(milliseconds: 2800), () {
+      if (mounted) setState(() => _highlightCadence = false);
+    });
+    Future<void>.delayed(const Duration(seconds: 8), () {
+      if (mounted) setState(() => _helloLoggedVisible = false);
+    });
+  }
+
+  String _formatDue(DateTime due) => DateFormat.MMMd().format(due.toLocal());
+
+  ReachOutEvent? _latestLifeUpdate() {
+    ReachOutEvent? latest;
+    for (final event in _history) {
+      if (!event.isLifeUpdate) continue;
+      if (latest == null || event.contactedAt.isAfter(latest.contactedAt)) {
+        latest = event;
+      }
+    }
+    return latest;
+  }
+
+  /// Opens Messages with suggested texts, then logs a hello so cadence resets.
+  ///
+  /// When this person has a life update, suggestions are tied to it (new job,
+  /// promotion, etc.) via API drafts with on-device templates as fallback.
+  Future<void> _sendMessage() async {
+    final contact = _contact;
+    if (contact == null || _preparingMessage) return;
+
+    final contacts = context.read<ContactsState>();
+    List<ReachOutTextOption>? options;
+    String? title;
+    String? subtitle;
+
+    final latestUpdate = _latestLifeUpdate();
+    if (latestUpdate != null) {
+      final parsed = parsedLifeUpdateFromEvent(latestUpdate);
+      options = buildLifeUpdateTexts(contact, parsed);
+      title =
+          'Text about their ${lifeUpdateTypeLabel(parsed.updateType).toLowerCase()}';
+      final summary = parsed.summary.trim();
+      subtitle = summary.isNotEmpty
+          ? 'Based on: $summary'
+          : 'Suggestions tied to their latest update.';
+
+      setState(() => _preparingMessage = true);
+      try {
+        final drafts = await contacts.fetchMessageDrafts(
+          widget.contactId,
+          summary: summary.isNotEmpty
+              ? summary
+              : lifeUpdateTypeLabel(parsed.updateType),
+          updateType: parsed.updateType,
+          company: parsed.company,
+          role: parsed.role,
+          years: parsed.years,
+        );
+        if (drafts.options.isNotEmpty) {
+          options = drafts.options;
+        }
+      } catch (_) {
+        // Keep local templates when the API is unavailable.
+      } finally {
+        if (mounted) setState(() => _preparingMessage = false);
+      }
+    }
+
+    if (!mounted) return;
+    final result = await showReachOutTextSheet(
+      context,
+      contact: contact,
+      options: options,
+      title: title,
+      subtitle: subtitle,
+    );
+    if (!mounted) return;
+    if (result.action == ReachOutTextAction.dismissed) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await contacts.logReachOut(
+        widget.contactId,
+        note: result.body?.trim().isNotEmpty == true ? result.body!.trim() : null,
+      );
+      await _celebrateHelloLogged();
+      if (!mounted) return;
+      if (result.action == ReachOutTextAction.sent &&
+          result.smsOutcome == SmsLaunchOutcome.copiedNoPhone) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Text copied. Add a phone for ${contact.name} anytime.',
+            ),
+          ),
+        );
+      } else if (result.action == ReachOutTextAction.sent) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('Messages opened for ${contact.name}.'),
+          ),
+        );
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Future<void> _logReachOut() async {
+    final contact = _contact;
     final note = await showDialog<String?>(
       context: context,
-      builder: (ctx) => const _ReachOutNoteDialog(),
+      builder: (ctx) => _ReachOutNoteDialog(
+        cadenceDays: contact?.cadenceDays,
+      ),
     );
     if (note == null || !mounted) return;
     final contacts = context.read<ContactsState>();
@@ -79,15 +239,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
         widget.contactId,
         note: note.isEmpty ? null : note,
       );
-      await _reload();
-      if (!mounted) return;
-      setState(() => _pulse = true);
-      Future<void>.delayed(const Duration(milliseconds: 700), () {
-        if (mounted) setState(() => _pulse = false);
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Noted. Glad you reached out.')),
-      );
+      await _celebrateHelloLogged();
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
@@ -280,6 +432,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
               : RefreshIndicator(
                   onRefresh: () => _reload(),
                   child: ListView(
+                    controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                     children: [
                       Center(
@@ -337,20 +490,52 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                       ),
                       const SizedBox(height: 4),
                       Center(
-                        child: Text(
-                          lastTalkedNote(c),
-                          style: theme.textTheme.bodySmall,
+                        child: AnimatedDefaultTextStyle(
+                          duration: EmberTheme.motion,
+                          curve: EmberTheme.motionCurve,
+                          style: (theme.textTheme.bodySmall ?? const TextStyle())
+                              .copyWith(
+                            color: _highlightCadence
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.onSurfaceVariant,
+                            fontWeight:
+                                _highlightCadence ? FontWeight.w600 : FontWeight.w400,
+                          ),
+                          child: Text(lastTalkedNote(c)),
                         ),
                       ),
                       const SizedBox(height: 6),
                       Center(
-                        child: Text(
-                          suggestedNudge(c),
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.primary,
+                        child: AnimatedSwitcher(
+                          duration: EmberTheme.motion,
+                          switchInCurve: EmberTheme.motionCurve,
+                          child: Text(
+                            suggestedNudge(c),
+                            key: ValueKey(suggestedNudge(c)),
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.primary,
+                            ),
                           ),
                         ),
+                      ),
+                      AnimatedSize(
+                        duration: EmberTheme.motion,
+                        curve: EmberTheme.motionCurve,
+                        child: _helloLoggedVisible
+                            ? Padding(
+                                padding: const EdgeInsets.only(top: 16),
+                                child: _HelloLoggedBanner(
+                                  key: _helloBannerKey,
+                                  previousNextDue: _previousNextDue,
+                                  updatedNextDue: _updatedNextDue,
+                                  cadenceDays: c.cadenceDays,
+                                  highlight: _highlightCadence,
+                                  formatDue: _formatDue,
+                                  relativeUntil: timeUntilReachOut(c),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
                       ),
                       const SizedBox(height: 20),
                       if (c.howYouKnowThem?.isNotEmpty == true) ...[
@@ -380,8 +565,10 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                               'Last ${DateFormat.yMMMd().format(c.lastContactedAt!.toLocal())}',
                             ),
                           if (c.nextDueAt != null)
-                            _chip(
-                              'Next ${DateFormat.yMMMd().format(c.nextDueAt!.toLocal())}',
+                            _NextDueChip(
+                              label:
+                                  'Next ${DateFormat.yMMMd().format(c.nextDueAt!.toLocal())}',
+                              highlight: _highlightCadence,
                             ),
                         ],
                       ),
@@ -394,9 +581,25 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                       const SizedBox(height: 20),
                       if (!c.isArchived) ...[
                         FilledButton.icon(
+                          onPressed: _preparingMessage ? null : _sendMessage,
+                          icon: _preparingMessage
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.sms_outlined),
+                          label: Text(
+                            _preparingMessage
+                                ? 'Writing drafts…'
+                                : 'Send a message',
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        FilledButton.tonalIcon(
                           onPressed: _logReachOut,
                           icon: const Icon(Icons.check_circle_outline),
-                          label: const Text('We talked'),
+                          label: const Text('We already talked'),
                         ),
                         const SizedBox(height: 8),
                         OutlinedButton(
@@ -431,8 +634,172 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
   }
 }
 
+class _NextDueChip extends StatelessWidget {
+  const _NextDueChip({
+    required this.label,
+    required this.highlight,
+  });
+
+  final String label;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AnimatedScale(
+      scale: highlight ? 1.06 : 1,
+      duration: EmberTheme.motion,
+      curve: EmberTheme.motionCurve,
+      child: AnimatedContainer(
+        duration: EmberTheme.motion,
+        curve: EmberTheme.motionCurve,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: highlight
+              ? [
+                  BoxShadow(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.35),
+                    blurRadius: 12,
+                    spreadRadius: 1,
+                  ),
+                ]
+              : null,
+        ),
+        child: Chip(
+          label: Text(
+            label,
+            style: TextStyle(
+              fontWeight: highlight ? FontWeight.w600 : FontWeight.w400,
+              color: highlight ? theme.colorScheme.onPrimaryContainer : null,
+            ),
+          ),
+          backgroundColor: highlight
+              ? theme.colorScheme.primaryContainer
+              : null,
+          side: highlight
+              ? BorderSide(color: theme.colorScheme.primary.withValues(alpha: 0.5))
+              : null,
+        ),
+      ),
+    );
+  }
+}
+
+class _HelloLoggedBanner extends StatelessWidget {
+  const _HelloLoggedBanner({
+    super.key,
+    required this.previousNextDue,
+    required this.updatedNextDue,
+    required this.cadenceDays,
+    required this.highlight,
+    required this.formatDue,
+    required this.relativeUntil,
+  });
+
+  final DateTime? previousNextDue;
+  final DateTime? updatedNextDue;
+  final int? cadenceDays;
+  final bool highlight;
+  final String Function(DateTime) formatDue;
+  final String relativeUntil;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final nextLine = _nextLine();
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, (1 - value) * 10),
+            child: child,
+          ),
+        );
+      },
+      child: AnimatedContainer(
+        duration: EmberTheme.motion,
+        curve: EmberTheme.motionCurve,
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: highlight
+              ? theme.colorScheme.primaryContainer
+              : theme.colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: highlight
+                ? theme.colorScheme.primary.withValues(alpha: 0.45)
+                : theme.colorScheme.outlineVariant,
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.check_circle,
+              color: theme.colorScheme.primary,
+              size: 22,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Hello noted',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    nextLine,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _nextLine() {
+    final updated = updatedNextDue;
+    final previous = previousNextDue;
+    if (updated != null &&
+        previous != null &&
+        !_sameDay(previous, updated)) {
+      return 'Next nudge moved from ${formatDue(previous)} → ${formatDue(updated)}';
+    }
+    if (updated != null) {
+      final relative = relativeUntil.isEmpty ? '' : ' ($relativeUntil)';
+      return 'Next nudge is ${formatDue(updated)}$relative';
+    }
+    if (cadenceDays != null) {
+      return 'Next nudge resets to every $cadenceDays days from today';
+    }
+    return 'Last hello updated to today';
+  }
+
+  bool _sameDay(DateTime a, DateTime b) {
+    final al = a.toLocal();
+    final bl = b.toLocal();
+    return al.year == bl.year && al.month == bl.month && al.day == bl.day;
+  }
+}
+
 class _ReachOutNoteDialog extends StatefulWidget {
-  const _ReachOutNoteDialog();
+  const _ReachOutNoteDialog({this.cadenceDays});
+
+  final int? cadenceDays;
 
   @override
   State<_ReachOutNoteDialog> createState() => _ReachOutNoteDialogState();
@@ -449,21 +816,44 @@ class _ReachOutNoteDialogState extends State<_ReachOutNoteDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cadence = widget.cadenceDays;
+    final explanation = cadence == null
+        ? 'This marks today as your last hello with them.'
+        : 'This marks today as your last hello and moves the next nudge '
+            '$cadence days out.';
+
     return AlertDialog(
       title: const Text('We talked'),
-      content: TextField(
-        controller: _noteCtrl,
-        decoration: const InputDecoration(
-          labelText: 'A note, if you like',
-        ),
-        maxLines: 3,
-        onSubmitted: (v) => Navigator.pop(context, v.trim()),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            explanation,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _noteCtrl,
+            decoration: const InputDecoration(
+              labelText: 'A note, if you like',
+            ),
+            maxLines: 3,
+            onSubmitted: (v) => Navigator.pop(context, v.trim()),
+          ),
+        ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Not now')),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Not now'),
+        ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _noteCtrl.text.trim()),
-          child: const Text('Save'),
+          child: const Text('Save hello'),
         ),
       ],
     );
