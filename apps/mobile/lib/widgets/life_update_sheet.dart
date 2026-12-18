@@ -58,6 +58,8 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
   bool _summaryIsAuto = true;
   Uint8List? _imageBytes;
   bool _readingPhoto = false;
+  bool _filledFromPhoto = false;
+  int _photoReadGen = 0;
 
   @override
   void initState() {
@@ -95,12 +97,45 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
   Future<void> _pickPhoto() async {
     final picked = await pickShareScreenshot();
     if (picked?.imageBytes == null || !mounted) return;
-    setState(() => _imageBytes = picked!.imageBytes);
+    setState(() {
+      _imageBytes = picked!.imageBytes;
+      _filledFromPhoto = false;
+      // A newly chosen photo is the source of truth; refill, then they can edit.
+      _summaryIsAuto = true;
+    });
+    await _inferFromPhoto();
   }
 
-  Future<void> _suggestFromPhoto() async {
+  void _applyPhotoSuggestion(String suggested) {
+    final parsed = parseLifeUpdatePaste(suggested);
+    final shouldFillSummary = _summaryIsAuto || _summary.text.trim().isEmpty;
+    if (_paste.text.trim().isEmpty) {
+      _paste.removeListener(_syncFromPaste);
+      _paste.value = TextEditingValue(
+        text: suggested,
+        selection: TextSelection.collapsed(offset: suggested.length),
+      );
+      _paste.addListener(_syncFromPaste);
+    }
+    setState(() {
+      _parsed = parsed;
+      _type = parsed.updateType;
+      _summaryIsAuto = shouldFillSummary ? true : _summaryIsAuto;
+      _readingPhoto = false;
+      _filledFromPhoto = shouldFillSummary;
+    });
+    if (shouldFillSummary) {
+      _summary.value = TextEditingValue(
+        text: suggested,
+        selection: TextSelection.collapsed(offset: suggested.length),
+      );
+    }
+  }
+
+  Future<void> _inferFromPhoto() async {
     final bytes = _imageBytes;
-    if (bytes == null || bytes.isEmpty || _readingPhoto) return;
+    if (bytes == null || bytes.isEmpty) return;
+    final gen = ++_photoReadGen;
     setState(() => _readingPhoto = true);
     try {
       final result = await context.read<ContactsState>().interpretShare(
@@ -108,38 +143,44 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
               text: _paste.text.trim().isEmpty ? null : _paste.text,
               imageBytes: bytes,
               imageMediaType: 'image/jpeg',
+              contactName: widget.contact.name,
             ),
           );
-      if (!mounted) return;
+      if (!mounted || gen != _photoReadGen) return;
       final suggested = result.extract.updateSummary?.trim() ?? '';
-      final parsed = parseLifeUpdatePaste(
-        suggested.isNotEmpty ? suggested : _paste.text,
-      );
-      setState(() {
-        _type = parsed.updateType;
-        _parsed = parsed;
-        _summaryIsAuto = true;
-        _readingPhoto = false;
-      });
       if (suggested.isNotEmpty) {
-        _summary.value = TextEditingValue(
-          text: suggested,
-          selection: TextSelection.collapsed(offset: suggested.length),
-        );
-      } else if (_summaryIsAuto && parsed.summary.isNotEmpty) {
+        _applyPhotoSuggestion(suggested);
+        return;
+      }
+      final parsed = parseLifeUpdatePaste(_paste.text);
+      setState(() {
+        _readingPhoto = false;
+        _filledFromPhoto = false;
+        if (_summaryIsAuto && parsed.summary.isNotEmpty) {
+          _type = parsed.updateType;
+          _parsed = parsed;
+        }
+      });
+      if (_summaryIsAuto && parsed.summary.isNotEmpty && _summary.text != parsed.summary) {
         _summary.value = TextEditingValue(
           text: parsed.summary,
           selection: TextSelection.collapsed(offset: parsed.summary.length),
         );
+      } else if (_summary.text.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not read that photo. Add a short summary yourself.'),
+          ),
+        );
       }
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted || gen != _photoReadGen) return;
       setState(() => _readingPhoto = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.message)),
       );
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || gen != _photoReadGen) return;
       setState(() => _readingPhoto = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not read that photo. Try again.')),
@@ -195,7 +236,7 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
               const SizedBox(height: 4),
               Text(
                 'Career news, a trip, or anything else — paste text, or attach a '
-                'screenshot/photo from their post.',
+                'photo. Ember reads the photo and fills in the update so you can edit it.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -226,12 +267,17 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
                     TextButton(
                       onPressed: _readingPhoto
                           ? null
-                          : () => setState(() => _imageBytes = null),
+                          : () => setState(() {
+                                _imageBytes = null;
+                                _filledFromPhoto = false;
+                                _photoReadGen++;
+                                _readingPhoto = false;
+                              }),
                       child: const Text('Clear photo'),
                     ),
                   if (hasPhoto)
                     OutlinedButton.icon(
-                      onPressed: _readingPhoto ? null : _suggestFromPhoto,
+                      onPressed: _readingPhoto ? null : _inferFromPhoto,
                       icon: _readingPhoto
                           ? const SizedBox(
                               width: 16,
@@ -240,11 +286,28 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
                             )
                           : const Icon(Icons.auto_awesome_outlined),
                       label: Text(
-                        _readingPhoto ? 'Reading…' : 'Suggest from photo',
+                        _readingPhoto ? 'Reading…' : 'Read photo again',
                       ),
                     ),
                 ],
               ),
+              if (_readingPhoto) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Reading the photo and filling in the update…',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ] else if (_filledFromPhoto) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Filled from the photo. Edit anything that looks off.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
               if (hasPhoto) ...[
                 const SizedBox(height: 12),
                 ClipRRect(
@@ -280,7 +343,7 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
                 ),
                 onChanged: (_) {
                   _summaryIsAuto = false;
-                  setState(() {});
+                  setState(() => _filledFromPhoto = false);
                 },
               ),
               if (_parsed.sourceUrl != null) ...[

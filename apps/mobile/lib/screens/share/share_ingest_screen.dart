@@ -123,9 +123,10 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
       _imageBytes = picked.imageBytes;
       _imageMediaType = picked.imageMediaType;
     });
+    await _runInterpret(allowAutoSave: false);
   }
 
-  Future<void> _runInterpret() async {
+  Future<void> _runInterpret({bool allowAutoSave = true}) async {
     final payload = _payload;
     if (payload.isEmpty) {
       setState(() => _error = 'Paste a LinkedIn or Instagram link, or add a screenshot.');
@@ -157,7 +158,8 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
         _interpreting = false;
       });
 
-      if (result.canAutoSave &&
+      if (allowAutoSave &&
+          result.canAutoSave &&
           !_autoSaveAttempted &&
           result.matches.isNotEmpty &&
           summary.trim().isNotEmpty) {
@@ -333,7 +335,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
           Text(
-            'Drop a LinkedIn or Instagram post/screenshot. Ember matches who it is and logs the update.',
+            'Drop a LinkedIn or Instagram post, screenshot, or photo. Ember reads it, matches who it is, and fills in the update so you can edit it.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

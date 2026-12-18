@@ -44,4 +44,16 @@ void main() {
     expect(contactsMatchingNameQuery('bali', people).single.id, '3');
     expect(contactsMatchingNameQuery('@bali.alex', people).single.id, '3');
   });
+
+  test('share interpret body includes contact name with a photo', () {
+    final body = shareInterpretBody(
+      const SharePayload(
+        imageBytes: null,
+        contactName: ' Jordan Lee ',
+        text: 'Started at Stripe',
+      ),
+    );
+    expect(body['contactName'], 'Jordan Lee');
+    expect(body['text'], 'Started at Stripe');
+  });
 }
