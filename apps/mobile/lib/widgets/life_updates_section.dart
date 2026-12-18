@@ -196,7 +196,7 @@ class _UpdateTile extends StatelessWidget {
                       children: [
                         _SourceBadge(label: sourceLabel, color: accent),
                         Text(
-                          '$typeLabel · $date',
+                          imageBytes != null ? date : '$typeLabel · $date',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

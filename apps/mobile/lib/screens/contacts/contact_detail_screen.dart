@@ -156,10 +156,18 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
     try {
       if (latestUpdate != null) {
         final parsed = parsedLifeUpdateFromEvent(latestUpdate);
-        options = buildLifeUpdateTexts(contact, parsed);
-        title =
-            'Text about their ${lifeUpdateTypeLabel(parsed.updateType).toLowerCase()}';
-        final summary = parsed.summary.trim();
+        final fromPicture = latestUpdate.hasImage;
+        final draftUpdate = fromPicture
+            ? ParsedLifeUpdate(
+                updateType: LifeUpdateType.other,
+                summary: parsed.summary,
+              )
+            : parsed;
+        options = buildLifeUpdateTexts(contact, draftUpdate);
+        title = fromPicture
+            ? 'Text about their update'
+            : 'Text about their ${lifeUpdateTypeLabel(parsed.updateType).toLowerCase()}';
+        final summary = draftUpdate.summary.trim();
         subtitle = summary.isNotEmpty
             ? 'Based on: $summary'
             : 'Suggestions tied to their latest update.';
@@ -168,11 +176,11 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
           widget.contactId,
           summary: summary.isNotEmpty
               ? summary
-              : lifeUpdateTypeLabel(parsed.updateType),
-          updateType: parsed.updateType,
-          company: parsed.company,
-          role: parsed.role,
-          years: parsed.years,
+              : lifeUpdateTypeLabel(draftUpdate.updateType),
+          updateType: draftUpdate.updateType,
+          company: fromPicture ? null : parsed.company,
+          role: fromPicture ? null : parsed.role,
+          years: fromPicture ? null : parsed.years,
         );
         if (drafts.options.isNotEmpty) {
           options = drafts.options;

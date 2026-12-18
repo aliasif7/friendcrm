@@ -87,6 +87,19 @@ void main() {
     expect(isPlaceholderLifeUpdateSummary('Life update'), isTrue);
   });
 
+  test('picture updates draft from the saved description', () {
+    final options = buildLifeUpdateTexts(
+      _contact(name: 'Zako Abrahim'),
+      const ParsedLifeUpdate(
+        updateType: LifeUpdateType.other,
+        summary: 'Camping by a lake, and they went to Yosemite',
+      ),
+    );
+    expect(options[1].body.toLowerCase(), contains('yosemite'));
+    expect(options[1].body.toLowerCase(), isNot(contains('life update')));
+    expect(options[2].body.toLowerCase(), contains('yosemite'));
+  });
+
   test('buildLifeUpdateTexts mentions Yosemite from the saved comment', () {
     final options = buildLifeUpdateTexts(
       _contact(name: 'Zako Abraham'),
