@@ -13,7 +13,7 @@ import { toZonedTime, fromZonedTime } from "date-fns-tz";
  *   "upcoming" is a Home concept only — not a warmth value.
  * - Overdue band: now >= nextDueAt + cadenceDays, or never contacted while still due.
  * - Due band: now >= nextDueAt but not yet Overdue.
- * - Upcoming: nextDueAt within the next 7 days and still in the future.
+ * - Upcoming: nextDueAt within the next 3 days and still in the future.
  * - Snooze only advances nextDueAt (no ReachOutEvent); never-contacted + future
  *   nextDueAt → upcoming/ok + warmth warm until the snooze ends.
  */
@@ -28,6 +28,9 @@ export type WarmthStatus =
   | "archived";
 
 export type HomeBucket = "overdue" | "due" | "upcoming" | "ok";
+
+/** Home "Coming up" includes a future hello due within this window. */
+export const UPCOMING_WITHIN_MS = 3 * 86_400_000;
 
 /** Named presets → cadenceDays. Custom = any int 1–365 supplied by the client. */
 export const CADENCE_PRESETS = {
@@ -119,7 +122,7 @@ export function homeBucket(input: {
   // in the future — respect that so defer does not look like a logged reach-out.
   if (!input.lastContactedAt) {
     if (now.getTime() < nextDue) {
-      if (nextDue - now.getTime() <= 7 * 86_400_000) return "upcoming";
+      if (nextDue - now.getTime() <= UPCOMING_WITHIN_MS) return "upcoming";
       return "ok";
     }
     return "overdue";
@@ -127,6 +130,6 @@ export function homeBucket(input: {
 
   if (now.getTime() >= overdueThreshold) return "overdue";
   if (now.getTime() >= nextDue) return "due";
-  if (nextDue - now.getTime() <= 7 * 86_400_000) return "upcoming";
+  if (nextDue - now.getTime() <= UPCOMING_WITHIN_MS) return "upcoming";
   return "ok";
 }
