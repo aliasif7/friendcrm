@@ -539,29 +539,6 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                             : const SizedBox.shrink(),
                       ),
                       const SizedBox(height: 20),
-                      if (c.howYouKnowThem?.isNotEmpty == true) ...[
-                        Text('How you know them', style: theme.textTheme.labelLarge),
-                        const SizedBox(height: 4),
-                        Text(c.howYouKnowThem!, style: theme.textTheme.bodyLarge),
-                        const SizedBox(height: 16),
-                      ],
-                      if (c.notes?.isNotEmpty == true) ...[
-                        Text('Notes', style: theme.textTheme.labelLarge),
-                        const SizedBox(height: 4),
-                        Text(c.notes!, style: theme.textTheme.bodyLarge),
-                        const SizedBox(height: 16),
-                      ],
-                      _ContactFacts(
-                        contact: c,
-                        highlightNextHello: _highlightCadence,
-                      ),
-                      const SizedBox(height: 20),
-                      LifeUpdatesSection(
-                        events: _history,
-                        onAdd: _addLifeUpdate,
-                        canAdd: !c.isArchived,
-                      ),
-                      const SizedBox(height: 20),
                       if (!c.isArchived) ...[
                         FilledButton.icon(
                           onPressed: _preparingMessage ? null : _sendMessage,
@@ -589,7 +566,31 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                           onPressed: c.cadenceDays == null ? null : _snooze,
                           child: const Text('Remind me later'),
                         ),
+                        const SizedBox(height: 20),
                       ],
+                      if (c.howYouKnowThem?.isNotEmpty == true) ...[
+                        Text('How you know them', style: theme.textTheme.labelLarge),
+                        const SizedBox(height: 4),
+                        Text(c.howYouKnowThem!, style: theme.textTheme.bodyLarge),
+                        const SizedBox(height: 16),
+                      ],
+                      if (c.notes?.isNotEmpty == true) ...[
+                        Text('Notes', style: theme.textTheme.labelLarge),
+                        const SizedBox(height: 4),
+                        Text(c.notes!, style: theme.textTheme.bodyLarge),
+                        const SizedBox(height: 16),
+                      ],
+                      _ContactFacts(
+                        contact: c,
+                        highlightNextHello: _highlightCadence,
+                      ),
+                      const SizedBox(height: 20),
+                      LifeUpdatesSection(
+                        events: _history,
+                        onAdd: _addLifeUpdate,
+                        canAdd: !c.isArchived,
+                      ),
+                      const SizedBox(height: 20),
                       const SizedBox(height: 8),
                       OutlinedButton(
                         onPressed: _archiveToggle,
