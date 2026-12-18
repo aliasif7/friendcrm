@@ -118,7 +118,7 @@ void main() {
     );
     expect(
       options[2].body,
-      'Hey Aeshnah, I saw you broke your nail and then fixed it. Still smiling about hinge. Catch up soon?',
+      'Hey Aeshnah, I saw you broke your nail and then fixed it. Free to catch up soon?',
     );
     for (final o in options) {
       expect(o.body.contains('('), isFalse);

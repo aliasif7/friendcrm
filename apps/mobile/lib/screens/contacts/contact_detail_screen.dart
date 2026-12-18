@@ -152,18 +152,18 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
     String? subtitle;
 
     final latestUpdate = _latestLifeUpdate();
-    if (latestUpdate != null) {
-      final parsed = parsedLifeUpdateFromEvent(latestUpdate);
-      options = buildLifeUpdateTexts(contact, parsed);
-      title =
-          'Text about their ${lifeUpdateTypeLabel(parsed.updateType).toLowerCase()}';
-      final summary = parsed.summary.trim();
-      subtitle = summary.isNotEmpty
-          ? 'Based on: $summary'
-          : 'Suggestions tied to their latest update.';
+    setState(() => _preparingMessage = true);
+    try {
+      if (latestUpdate != null) {
+        final parsed = parsedLifeUpdateFromEvent(latestUpdate);
+        options = buildLifeUpdateTexts(contact, parsed);
+        title =
+            'Text about their ${lifeUpdateTypeLabel(parsed.updateType).toLowerCase()}';
+        final summary = parsed.summary.trim();
+        subtitle = summary.isNotEmpty
+            ? 'Based on: $summary'
+            : 'Suggestions tied to their latest update.';
 
-      setState(() => _preparingMessage = true);
-      try {
         final drafts = await contacts.fetchMessageDrafts(
           widget.contactId,
           summary: summary.isNotEmpty
@@ -177,11 +177,16 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
         if (drafts.options.isNotEmpty) {
           options = drafts.options;
         }
-      } catch (_) {
-        // Keep local templates when the API is unavailable.
-      } finally {
-        if (mounted) setState(() => _preparingMessage = false);
+      } else {
+        final drafts = await contacts.fetchReachOutDrafts(widget.contactId);
+        if (drafts.options.isNotEmpty) {
+          options = drafts.options;
+        }
       }
+    } catch (_) {
+      // Keep local templates when the API is unavailable.
+    } finally {
+      if (mounted) setState(() => _preparingMessage = false);
     }
 
     if (!mounted) return;

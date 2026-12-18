@@ -120,9 +120,8 @@ async function callClaudeJson(
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: env.ANTHROPIC_MODEL.trim() || "claude-haiku-4-5",
-        max_tokens: 400,
-        temperature: 0.1,
+        model: env.ANTHROPIC_MODEL.trim() || "claude-sonnet-5-5",
+        max_tokens: 1200,
         system: SYSTEM_PROMPT,
         messages: [{ role: "user", content }],
       }),
@@ -135,7 +134,11 @@ async function callClaudeJson(
     const data = (await res.json()) as {
       content?: Array<{ type?: string; text?: string }>;
     };
-    const text = data.content?.find((c) => c.type === "text")?.text?.trim();
+    const text = data.content
+      ?.filter((c) => c.type === "text" && c.text)
+      .map((c) => c.text)
+      .join("\n")
+      .trim();
     if (!text) return null;
     return parseShareExtractJson(text);
   } catch (err) {
@@ -171,8 +174,7 @@ async function callOpenAIJson(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: env.OPENAI_MODEL.trim() || "gpt-4o-mini",
-        temperature: 0.1,
+        model: env.OPENAI_MODEL.trim() || "gpt-6.1-terra",
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
@@ -204,7 +206,7 @@ async function callGeminiJson(
   const key = env.GEMINI_API_KEY.trim();
   if (!key) return null;
 
-  const model = env.GEMINI_MODEL.trim() || "gemini-2.0-flash";
+  const model = env.GEMINI_MODEL.trim() || "gemini-3.8-flash";
   const parts: Array<
     | { text: string }
     | { inline_data: { mime_type: string; data: string } }

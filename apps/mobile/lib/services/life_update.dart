@@ -449,7 +449,6 @@ List<ReachOutTextOption> buildLifeUpdateTexts(
   ParsedLifeUpdate update,
 ) {
   final first = firstNameOf(contact.name);
-  final note = _personalNote(contact);
   final company = update.company;
   final role = update.role;
   final years = update.years;
@@ -462,9 +461,8 @@ List<ReachOutTextOption> buildLifeUpdateTexts(
         ReachOutTextOption(
           id: 'bday_warm',
           label: label,
-          body: note == null
-              ? 'Happy birthday $first! Hope you\'re doing something fun today. We\'re overdue for a catch-up.'
-              : 'Happy birthday $first! Hope you\'re doing something fun today. Miss our $note energy.',
+          body:
+              'Happy birthday $first! Hope you\'re doing something fun today. We\'re overdue for a catch-up.',
         ),
         ReachOutTextOption(
           id: 'bday_short',
@@ -485,9 +483,8 @@ List<ReachOutTextOption> buildLifeUpdateTexts(
         ReachOutTextOption(
           id: 'anniv_catchup',
           label: 'Anniversary catch-up',
-          body: note == null
-              ? 'Hey $first, congrats on $yearsBit$atBit. Coffee soon to celebrate?'
-              : 'Hey $first, congrats on $yearsBit$atBit. Still think about $note. Coffee soon to celebrate?',
+          body:
+              'Hey $first, congrats on $yearsBit$atBit. Coffee soon to celebrate?',
         ),
       ];
     case LifeUpdateType.promotion:
@@ -497,9 +494,8 @@ List<ReachOutTextOption> buildLifeUpdateTexts(
         ReachOutTextOption(
           id: 'promo_congrats',
           label: label,
-          body: note == null
-              ? 'Hey $first, just saw the news about $roleBit$atBit. Congrats, well deserved. Coffee soon?'
-              : 'Hey $first, just saw the news about $roleBit$atBit. Congrats, well deserved. You were great at $note. Coffee soon?',
+          body:
+              'Hey $first, just saw the news about $roleBit$atBit. Congrats, well deserved. Coffee soon?',
         ),
         ReachOutTextOption(
           id: 'promo_proud',
@@ -524,9 +520,8 @@ List<ReachOutTextOption> buildLifeUpdateTexts(
         ReachOutTextOption(
           id: 'job_congrats',
           label: label,
-          body: note == null
-              ? 'Hey $first! Just saw you\'re at $detail now, huge congrats. Would love to hear how it\'s going.'
-              : 'Hey $first! Just saw you\'re at $detail now, huge congrats. Still into $note? Would love to hear how it\'s going.',
+          body:
+              'Hey $first! Just saw you\'re at $detail now, huge congrats. Would love to hear how it\'s going.',
         ),
         ReachOutTextOption(
           id: 'job_catchup',
@@ -547,9 +542,7 @@ List<ReachOutTextOption> buildLifeUpdateTexts(
         ReachOutTextOption(
           id: 'travel_catchup',
           label: 'Ask about it',
-          body: note == null
-              ? 'Hey $first, I saw $mention. Coffee soon so I can hear about it?'
-              : 'Hey $first, I saw $mention. Still smiling about $note. Catch up soon?',
+          body: 'Hey $first, I saw $mention. Coffee soon so I can hear about it?',
         ),
       ];
     default:
@@ -563,9 +556,7 @@ List<ReachOutTextOption> buildLifeUpdateTexts(
         ReachOutTextOption(
           id: 'other_catchup',
           label: 'Ask about it',
-          body: note == null
-              ? 'Hey $first, I saw $mention. Free to catch up soon?'
-              : 'Hey $first, I saw $mention. Still smiling about $note. Catch up soon?',
+          body: 'Hey $first, I saw $mention. Free to catch up soon?',
         ),
       ];
   }
@@ -590,14 +581,3 @@ ParsedLifeUpdate parsedLifeUpdateFromEvent(ReachOutEvent event) {
   );
 }
 
-String? _personalNote(Contact contact) {
-  String? pick(String? raw) {
-    if (raw == null) return null;
-    final cleaned = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (cleaned.isEmpty || cleaned.length > 40) return null;
-    if (cleaned.contains('@') || cleaned.contains('http')) return null;
-    return cleaned;
-  }
-
-  return pick(contact.howYouKnowThem) ?? pick(contact.notes);
-}

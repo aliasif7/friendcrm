@@ -283,7 +283,27 @@ class ContactsState extends ChangeNotifier {
         if (role != null && role.isNotEmpty) 'role': role,
         'years': ?years,
       },
+      requestTimeout: const Duration(seconds: 25),
     );
+    return _draftsFromJson(json);
+  }
+
+  /// AI (or template) SMS drafts for a normal reach-out.
+  Future<({List<ReachOutTextOption> options, String source})> fetchReachOutDrafts(
+    String id,
+  ) async {
+    final json = await _client.request(
+      'POST',
+      '/contacts/$id/message-drafts',
+      body: {'kind': 'reach_out'},
+      requestTimeout: const Duration(seconds: 25),
+    );
+    return _draftsFromJson(json);
+  }
+
+  ({List<ReachOutTextOption> options, String source}) _draftsFromJson(
+    Map<String, dynamic> json,
+  ) {
     final source = json['source'] as String? ?? 'template';
     final options = ((json['options'] as List?) ?? [])
         .map((e) {

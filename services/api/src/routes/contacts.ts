@@ -8,7 +8,10 @@ import { asyncHandler } from "../middleware/asyncHandler";
 import { requireAuth, AuthedRequest } from "../middleware/auth";
 import { computeNextDueAt } from "../lib/cadence";
 import { serializeContact, serializeReachOut } from "../services/serialize";
-import { generateLifeUpdateDrafts } from "../services/messageDrafts";
+import {
+  generateLifeUpdateDrafts,
+  generateReachOutDrafts,
+} from "../services/messageDrafts";
 import { findDuplicateLifeUpdate } from "../services/shareConfirm";
 import { normalizeInstagramHandle } from "../services/shareInterpretCore";
 
@@ -394,12 +397,28 @@ const lifeUpdateTypeEnum = z.enum([
 ]);
 
 /**
- * Suggest short SMS drafts for a life update (AI when configured, else templates).
+ * Suggest short SMS drafts (AI when configured, else templates).
+ * kind=reach_out writes a normal hello. kind=life_update ties drafts to an update.
  */
 router.post(
   "/:id/message-drafts",
   asyncHandler(async (req, res) => {
     const userId = (req as AuthedRequest).userId;
+    const kind = (req.body as { kind?: string } | undefined)?.kind ?? "life_update";
+
+    const existing = await prisma.contact.findFirst({
+      where: { id: paramId(req), userId },
+    });
+    if (!existing) throw new AppError(404, "not_found", "Contact not found");
+
+    if (kind === "reach_out") {
+      const drafts = await generateReachOutDrafts(existing);
+      return res.json({
+        source: drafts.source,
+        options: drafts.options,
+      });
+    }
+
     const body = z
       .object({
         kind: z.literal("life_update").default("life_update"),
@@ -410,11 +429,6 @@ router.post(
         years: z.number().int().positive().max(80).optional().nullable(),
       })
       .parse(req.body ?? {});
-
-    const existing = await prisma.contact.findFirst({
-      where: { id: paramId(req), userId },
-    });
-    if (!existing) throw new AppError(404, "not_found", "Contact not found");
 
     const drafts = await generateLifeUpdateDrafts(existing, {
       updateType: body.updateType,

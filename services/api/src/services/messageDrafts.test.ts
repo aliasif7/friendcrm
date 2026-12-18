@@ -6,10 +6,14 @@ import assert from "node:assert/strict";
 import type { Contact } from "@prisma/client";
 import {
   buildMessageDraftPrompt,
+  buildReachOutDraftPrompt,
   draftLooksUnnatural,
+  draftMentionsPrivateContext,
   mergeWithBeenAMinute,
+  personalNoteForPrompt,
   spokenUpdateMention,
   templateLifeUpdateDrafts,
+  templateReachOutDrafts,
 } from "./messageDraftTemplates";
 
 const contact = {
@@ -90,7 +94,7 @@ assert.equal(
 );
 assert.equal(
   otherDrafts[2].body,
-  "Hey Aeshnah, I saw you broke your nail and then fixed it. Still smiling about hinge. Catch up soon?",
+  "Hey Aeshnah, I saw you broke your nail and then fixed it. Free to catch up soon?",
 );
 for (const d of otherDrafts) {
   assert.equal(d.body.includes("("), false);
@@ -134,5 +138,31 @@ assert.match(prompt, /ordinary spoken sentences/i);
 assert.match(prompt, /NEVER paste the raw update in parentheses/);
 assert.match(prompt, /saw this:/);
 assert.match(prompt, /second person/);
+assert.match(prompt, /from your phone/);
+
+const phoneContact = {
+  ...contact,
+  name: "Zahra Rehman",
+  howYouKnowThem: "From your phone",
+  notes: null,
+  lastContactedAt: null,
+} as Contact;
+assert.equal(personalNoteForPrompt(phoneContact), null);
+const phoneDrafts = templateReachOutDrafts(phoneContact);
+assert.equal(phoneDrafts.length, 3);
+for (const draft of phoneDrafts) {
+  assert.equal(draft.body.toLowerCase().includes("from your phone"), false);
+  assert.equal(draft.body.toLowerCase().includes("still smiling"), false);
+}
+assert.equal(
+  draftMentionsPrivateContext(
+    "Hey Zahra! Still smiling about From your phone. Want to catch up soon?",
+    phoneContact,
+  ),
+  true,
+);
+const reachPrompt = buildReachOutDraftPrompt(phoneContact);
+assert.match(reachPrompt, /How they know them: \(none\)/);
+assert.equal(reachPrompt.includes("How they know them: From your phone"), false);
 
 console.log("messageDrafts.test.ts: ok");
