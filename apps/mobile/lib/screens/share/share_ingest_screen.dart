@@ -38,6 +38,8 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
   String? _error;
   bool _didAutoRun = false;
   bool _autoSaveAttempted = false;
+  /// Bumped when the name field changes so typeahead rebuilds.
+  int _personQueryTick = 0;
 
   @override
   void initState() {
@@ -48,8 +50,11 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
       _imageBytes = initial.imageBytes;
       _imageMediaType = initial.imageMediaType;
     }
+    _personCtrl.addListener(_onPersonQueryChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _didAutoRun) return;
+      if (!mounted) return;
+      context.read<ContactsState>().refreshContacts();
+      if (_didAutoRun) return;
       if (initial != null && !initial.isEmpty) {
         _didAutoRun = true;
         _runInterpret();
@@ -59,12 +64,34 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
 
   @override
   void dispose() {
+    _personCtrl.removeListener(_onPersonQueryChanged);
     _textCtrl.dispose();
     _summaryCtrl.dispose();
     _linkedinCtrl.dispose();
     _instagramCtrl.dispose();
     _personCtrl.dispose();
     super.dispose();
+  }
+
+  void _onPersonQueryChanged() {
+    if (!mounted) return;
+    setState(() => _personQueryTick++);
+  }
+
+  void _selectContact(Contact contact) {
+    setState(() {
+      _selected = contact;
+      _error = null;
+    });
+    if (_personCtrl.text.trim() != contact.name) {
+      _personCtrl.removeListener(_onPersonQueryChanged);
+      _personCtrl.value = TextEditingValue(
+        text: contact.name,
+        selection: TextSelection.collapsed(offset: contact.name.length),
+      );
+      _personCtrl.addListener(_onPersonQueryChanged);
+      setState(() => _personQueryTick++);
+    }
   }
 
   SharePayload get _payload => SharePayload(
@@ -380,43 +407,107 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
             const SizedBox(height: 8),
             TextField(
               controller: _personCtrl,
+              textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
-                labelText: 'Name from the share',
+                labelText: 'Type a name to find them',
+                hintText: 'Search your people',
+                prefixIcon: Icon(Icons.search),
               ),
             ),
-            const SizedBox(height: 12),
-            if (_matches.isEmpty)
-              Text(
-                'No close match yet. Create them or pick someone below.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              )
-            else
-              ..._matches.map((m) {
-                final selected = _selected?.id == m.contact.id;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    selected: selected,
-                    selectedTileColor: theme.colorScheme.primary.withValues(alpha: 0.08),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(
-                        color: selected
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.outlineVariant,
+            Builder(
+              builder: (context) {
+                // Rebuilds when the name field changes (_personQueryTick).
+                final _ = _personQueryTick;
+                final query = _personCtrl.text.trim();
+                final allContacts = context.watch<ContactsState>().active;
+                final typedMatches =
+                    contactsMatchingNameQuery(query, allContacts);
+                final reasonById = {
+                  for (final m in _matches) m.contact.id: m.reasonLabel,
+                };
+                final seen = <String>{};
+                final rows = <({Contact contact, String subtitle})>[];
+
+                void addRow(Contact contact, String subtitle) {
+                  if (seen.contains(contact.id)) return;
+                  seen.add(contact.id);
+                  rows.add((contact: contact, subtitle: subtitle));
+                }
+
+                if (query.isEmpty) {
+                  for (final m in _matches) {
+                    addRow(m.contact, m.reasonLabel);
+                  }
+                } else {
+                  for (final c in typedMatches) {
+                    addRow(
+                      c,
+                      reasonById[c.id] ??
+                          (c.instagramHandle != null &&
+                                  c.instagramHandle!.isNotEmpty
+                              ? '@${c.instagramHandle}'
+                              : 'In your people'),
+                    );
+                  }
+                }
+
+                if (rows.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      query.isEmpty
+                          ? 'No close match yet. Type a name to search your people, or create them.'
+                          : 'No one named “$query” yet. Create them below, or try another spelling.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    title: Text(m.contact.name),
-                    subtitle: Text(m.reasonLabel),
-                    trailing: selected
-                        ? Icon(Icons.check_circle, color: theme.colorScheme.primary)
-                        : null,
-                    onTap: () => setState(() => _selected = m.contact),
-                  ),
+                  );
+                }
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 12),
+                    Text(
+                      query.isEmpty ? 'Suggested matches' : 'Matching people',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ...rows.map((row) {
+                      final selected = _selected?.id == row.contact.id;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          selected: selected,
+                          selectedTileColor:
+                              theme.colorScheme.primary.withValues(alpha: 0.08),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(
+                              color: selected
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.outlineVariant,
+                            ),
+                          ),
+                          title: Text(row.contact.name),
+                          subtitle: Text(row.subtitle),
+                          trailing: selected
+                              ? Icon(
+                                  Icons.check_circle,
+                                  color: theme.colorScheme.primary,
+                                )
+                              : null,
+                          onTap: () => _selectContact(row.contact),
+                        ),
+                      );
+                    }),
+                  ],
                 );
-              }),
+              },
+            ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: _saving ? null : _createAndSelect,
