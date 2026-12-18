@@ -38,18 +38,21 @@ void main() {
     expect(firstNameOf(''), 'there');
   });
 
-  test('buildReachOutTexts returns two or three casual options with the name', () {
-    final options = buildReachOutTexts(
-      _contact(lastContactedAt: DateTime.utc(2026, 12, 10)),
-      now: DateTime.utc(2026, 12, 16),
-    );
-    expect(options.length, inInclusiveRange(2, 3));
-    for (final o in options) {
-      expect(o.body.contains('Sam'), isTrue);
-      expect(o.body.contains('—'), isFalse);
-      expect(o.body.length, lessThan(160));
-    }
-  });
+  test(
+    'buildReachOutTexts returns two or three casual options with the name',
+    () {
+      final options = buildReachOutTexts(
+        _contact(lastContactedAt: DateTime.utc(2026, 12, 10)),
+        now: DateTime.utc(2026, 12, 16),
+      );
+      expect(options.length, inInclusiveRange(2, 3));
+      for (final o in options) {
+        expect(o.body.contains('Sam'), isTrue);
+        expect(o.body.contains('—'), isFalse);
+        expect(o.body.length, lessThan(160));
+      }
+    },
+  );
 
   test('never-contacted people get a reconnect opener', () {
     final options = buildReachOutTexts(
@@ -86,6 +89,18 @@ void main() {
     expect(uri.queryParameters['body'], 'Hey Sam!');
   });
 
+  test('buildSmsUri encodes spaces as %20 and keeps apostrophes', () {
+    const body =
+        "Hey Aeshnah, sorry to hear you broke your nail. Let's catch up soon?";
+    final uri = buildSmsUri(phone: '+15551234567', body: body);
+    expect(uri.query, contains('Hey%20Aeshnah'));
+    expect(uri.query, contains("Let's"));
+    expect(uri.query.contains('+'), isFalse);
+    expect(uri.queryParameters['body'], body);
+    expect(uri.queryParameters['body']!.contains(' '), isTrue);
+    expect(uri.queryParameters['body']!.contains('+'), isFalse);
+  });
+
   test('openSmsComposer opens Messages when a phone is present', () async {
     Uri? launched;
     final result = await openSmsComposer(
@@ -101,6 +116,31 @@ void main() {
     expect(launched?.path, '5550001111');
     expect(launched?.queryParameters['body'], 'Hey there');
   });
+
+  test(
+    'openSmsComposer launches a body with spaces and no plus signs',
+    () async {
+      Uri? launched;
+      const body =
+          "Hey Aeshnah, sorry to hear you broke your nail. Let's catch up soon?";
+      final result = await openSmsComposer(
+        phone: '555-000-1111',
+        body: body,
+        launch: (uri, {LaunchMode mode = LaunchMode.platformDefault}) async {
+          launched = uri;
+          return true;
+        },
+      );
+      expect(result.outcome, SmsLaunchOutcome.opened);
+      expect(launched, isNotNull);
+      final launchedBody = launched!.queryParameters['body']!;
+      expect(launchedBody, body);
+      expect(launchedBody.contains(' '), isTrue);
+      expect(launchedBody.contains('+'), isFalse);
+      expect(launched!.query.contains('+'), isFalse);
+      expect(launched!.toString(), contains('%20'));
+    },
+  );
 
   test('openSmsComposer copies when there is no phone', () async {
     ClipboardData? copied;
