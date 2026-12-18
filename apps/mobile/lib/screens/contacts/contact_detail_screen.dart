@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../models/contact.dart';
 import '../../services/api_client.dart';
 import '../../services/contact_photo_picker.dart';
+import '../../services/sms_launcher.dart';
 import '../../state/contacts_state.dart';
 import '../../theme/warm_copy.dart';
 import '../../theme/warmth.dart';
@@ -15,6 +16,7 @@ import '../../widgets/glow_avatar.dart';
 import '../../widgets/life_update_sheet.dart';
 import '../../widgets/life_updates_section.dart';
 import '../../widgets/reach_out_chart.dart';
+import '../../widgets/reach_out_text_sheet.dart';
 import '../../widgets/snooze_sheet.dart';
 
 class ContactDetailScreen extends StatefulWidget {
@@ -67,6 +69,67 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
     }
   }
 
+  Future<void> _pulseAvatar() async {
+    if (!mounted) return;
+    setState(() => _pulse = true);
+    Future<void>.delayed(const Duration(milliseconds: 700), () {
+      if (mounted) setState(() => _pulse = false);
+    });
+  }
+
+  /// Opens Messages with suggested texts, then logs a hello so cadence resets.
+  Future<void> _sendMessage() async {
+    final contact = _contact;
+    if (contact == null) return;
+    final result = await showReachOutTextSheet(context, contact: contact);
+    if (!mounted) return;
+    if (result.action == ReachOutTextAction.dismissed) return;
+
+    final contacts = context.read<ContactsState>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await contacts.logReachOut(
+        widget.contactId,
+        note: result.body?.trim().isNotEmpty == true ? result.body!.trim() : null,
+      );
+      await _reload();
+      await _pulseAvatar();
+      if (!mounted) return;
+      if (result.action == ReachOutTextAction.sent &&
+          result.smsOutcome == SmsLaunchOutcome.copiedNoPhone) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Text copied. Add a phone for ${contact.name} anytime. '
+              'Next hello nudge is reset to their cadence.',
+            ),
+          ),
+        );
+      } else if (result.action == ReachOutTextAction.sent) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Messages opened for ${contact.name}. '
+              'Noted that hello — next nudge follows their cadence.',
+            ),
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Noted. You reached out to ${contact.name}. '
+              'Next nudge follows their cadence.',
+            ),
+          ),
+        );
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Future<void> _logReachOut() async {
     final note = await showDialog<String?>(
       context: context,
@@ -80,13 +143,12 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
         note: note.isEmpty ? null : note,
       );
       await _reload();
+      await _pulseAvatar();
       if (!mounted) return;
-      setState(() => _pulse = true);
-      Future<void>.delayed(const Duration(milliseconds: 700), () {
-        if (mounted) setState(() => _pulse = false);
-      });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Noted. Glad you reached out.')),
+        const SnackBar(
+          content: Text('Noted. Glad you reached out. Next nudge follows their cadence.'),
+        ),
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -393,9 +455,15 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                       const SizedBox(height: 20),
                       if (!c.isArchived) ...[
                         FilledButton.icon(
+                          onPressed: _sendMessage,
+                          icon: const Icon(Icons.sms_outlined),
+                          label: const Text('Send a message'),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
                           onPressed: _logReachOut,
                           icon: const Icon(Icons.check_circle_outline),
-                          label: const Text('We talked'),
+                          label: const Text('We already talked'),
                         ),
                         const SizedBox(height: 8),
                         OutlinedButton(
