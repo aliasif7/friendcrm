@@ -483,7 +483,7 @@ class _ShareIngestScreenState extends State<ShareIngestScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'This logs a life update only. It does not count as a hello. '
+              'This logs a life update only. It does not count as a check-in. '
               'Ember remembers LinkedIn URLs and Instagram handles you confirm.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,

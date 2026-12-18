@@ -286,7 +286,7 @@ void main() {
       now: DateTime.parse('2026-12-07T15:00:00.000Z'),
     );
     expect(left, 'in 3 days');
-    expect(suggestedNudge(upcoming, now: DateTime.parse('2026-12-07T15:00:00.000Z')), 'Hello in 3 days');
+    expect(suggestedNudge(upcoming, now: DateTime.parse('2026-12-07T15:00:00.000Z')), 'Next check-in in 3 days');
 
     final warm = Contact.fromJson({
       'id': '00000000-0000-0000-0000-000000000004',

@@ -11,7 +11,7 @@ class CadencePickerField extends StatelessWidget {
     required this.onPresetChanged,
     required this.customDaysController,
     this.label = 'Reminder rhythm',
-    this.customDaysLabel = 'Days between hellos',
+    this.customDaysLabel = 'Days between check-ins',
   });
 
   final String preset;

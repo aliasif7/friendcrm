@@ -210,7 +210,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Text(
             'An ember is that little glow left after a fire dies down. '
             'Friendships are kind of the same. You do not need a big gesture, '
-            'just a hello every so often. Ember keeps a quiet list of the '
+            'just a check-in every so often. Ember keeps a quiet list of the '
             'people you want to stay close with, and nudges you when it might '
             'be time to say hi.',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(

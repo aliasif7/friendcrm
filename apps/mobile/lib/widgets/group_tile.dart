@@ -83,10 +83,10 @@ class GroupTile extends StatelessWidget {
       return "It's time to message this group";
     }
     if (group.homeBucket == 'due' || group.warmth == 'due') {
-      return 'A good moment to say hello to the group';
+      return 'A good moment to check in with the group';
     }
     if (group.homeBucket == 'upcoming') {
-      return 'A group hello soon would be lovely';
+      return 'A group check-in soon would be lovely';
     }
     return 'Group connection feels steady';
   }

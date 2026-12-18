@@ -382,7 +382,7 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                   title: const Text('Last talked'),
                   subtitle: Text(
                     _lastContactedAt == null
-                        ? 'Not noted yet — they will show up as someone to say hello to'
+                        ? 'Not noted yet — they will show up as someone to check in with'
                         : DateFormat.yMMMd().format(_lastContactedAt!.toLocal()),
                   ),
                   trailing: Row(
@@ -405,7 +405,7 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                   const Padding(
                     padding: EdgeInsets.only(top: 4),
                     child: Text(
-                      'If a reminder is set and last talked is empty, they will appear as someone to say hello to.',
+                      'If a reminder is set and last talked is empty, they will appear as someone to check in with.',
                     ),
                   ),
                 if (_error != null) ...[

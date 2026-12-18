@@ -132,9 +132,9 @@ class _ReachOutChartState extends State<ReachOutChart>
     if (helloCount == 0 && deferCount > 0) {
       summary = deferCount == 1 ? '1 reminder deferred' : '$deferCount reminders deferred';
     } else if (deferCount == 0) {
-      summary = helloCount == 1 ? '1 hello noted' : '$helloCount hellos noted';
+      summary = helloCount == 1 ? '1 check-in noted' : '$helloCount check-ins noted';
     } else {
-      final helloBit = helloCount == 1 ? '1 hello' : '$helloCount hellos';
+      final helloBit = helloCount == 1 ? '1 check-in' : '$helloCount check-ins';
       final deferBit = deferCount == 1 ? '1 defer' : '$deferCount defers';
       summary = '$helloBit · $deferBit';
     }
@@ -150,7 +150,7 @@ class _ReachOutChartState extends State<ReachOutChart>
         ),
         const SizedBox(height: 4),
         Text(
-          'Gold = reached out · slate = deferred (not a hello)',
+          'Gold = reached out · slate = deferred (not a check-in)',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -201,7 +201,7 @@ class _ReachOutChartState extends State<ReachOutChart>
           child: selected == null
               ? Text(
                   key: const ValueKey('hint'),
-                  'Tap a point to see that hello or defer.',
+                  'Tap a point to see that check-in or defer.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -247,7 +247,7 @@ class _ReachOutChartState extends State<ReachOutChart>
       if (days != null) return 'Deferred — remind in $days days';
       return 'Deferred reminder';
     }
-    return 'Hello #${selected.cumulative}';
+    return 'Check-in #${selected.cumulative}';
   }
 
   int? _hitIndex(Offset local, Size size, int count) {
