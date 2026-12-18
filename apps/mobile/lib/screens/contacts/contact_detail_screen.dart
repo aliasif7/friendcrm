@@ -248,7 +248,7 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
   }
 
   Future<void> _snooze() async {
-    final days = await showSnoozeSheet(context);
+    final days = await showSnoozeSheet(context, cadenceDays: _contact?.cadenceDays);
     if (days == null || !mounted) return;
     try {
       await context.read<ContactsState>().snooze(widget.contactId, days);

@@ -505,7 +505,7 @@ router.post(
   "/:id/snooze",
   asyncHandler(async (req, res) => {
     const userId = (req as AuthedRequest).userId;
-    const body = z.object({ days: z.union([z.literal(1), z.literal(3), z.literal(7)]) }).parse(req.body);
+    const body = z.object({ days: z.number().int().min(1).max(365) }).parse(req.body);
 
     const existing = await prisma.contact.findFirst({
       where: { id: paramId(req), userId },
