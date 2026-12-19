@@ -445,12 +445,12 @@ export function buildMessageDraftPrompt(
   update: LifeUpdateDraftInput,
 ): string {
   const context = draftContextForPrompt(contact);
-  return `Write exactly 2 short SMS texts about a life update the user just logged for a friend.
+  return `Write exactly 2 short SMS texts inspired by the description the user saved for a friend.
 We already add a separate generic "it's been a minute" hello. Do NOT write that.
 
 Friend name: ${contact.name}
 Update type: ${update.updateType}
-Update summary: ${update.summary}
+Description: ${update.summary}
 ${update.role ? `Role: ${update.role}` : ""}
 ${update.company ? `Company: ${update.company}` : ""}
 ${update.years != null ? `Years: ${update.years}` : ""}
@@ -461,7 +461,8 @@ Rules:
 - Write ordinary spoken sentences a person would actually send, as if texting this friend
 - Warm, specific, casual, short: 1 to 3 sentences each
 - Read each draft back. If a sentence would sound strange or confusing to the friend, rewrite it
-- EVERY message MUST mention this update in natural speech (role, company, years, birthday, or what happened) so it is obvious why this draft exists
+- EVERY message MUST mention this description in natural speech (role, company, years, birthday, or what happened) so it is obvious why this draft exists
+- Do not call it a life update, and do not mention an update type
 - Speak TO the friend in second person ("you", "your"). If the summary is written in third person, rewrite it. Example: "Broke her nail and then fixed it" becomes "you broke your nail and then fixed it"
 - NEVER paste the raw update in parentheses
 - NEVER use stiff lead-ins like "saw this:", "Just saw your update (", or a quoted fragment of the note

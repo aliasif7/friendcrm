@@ -69,6 +69,11 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
   }
 
   void _syncFromPaste() {
+    // A photo update is described by the description field, not by update type.
+    if (_imageBytes != null) {
+      setState(() {});
+      return;
+    }
     final next = parseLifeUpdatePaste(_paste.text);
     final summary = next.summary;
     final shouldFillSummary = _summaryIsAuto;
@@ -105,52 +110,25 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
   Future<void> _pickPhoto() async {
     final picked = await pickShareScreenshot();
     if (picked?.imageBytes == null || !mounted) return;
-    final keepUserNote = _userNote().isNotEmpty;
+    final note = _paste.text.trim();
     setState(() {
       _imageBytes = picked!.imageBytes;
       _filledFromPhoto = false;
-      // A typed comment stays the source of truth. A blank update can be filled from the photo.
-      if (!keepUserNote) _summaryIsAuto = true;
-    });
-    await _inferFromPhoto();
-  }
-
-  void _applyPhotoSuggestion(String suggested) {
-    final userNote = _userNote();
-    final chosen = preferredLifeUpdateText(
-      userText: userNote,
-      suggested: suggested,
-    );
-    final keptUserNote = userNote.isNotEmpty && chosen == userNote;
-    final parsed = parseLifeUpdatePaste(chosen);
-    final shouldFillSummary =
-        !keptUserNote && (_summaryIsAuto || _summary.text.trim().isEmpty);
-    if (_paste.text.trim().isEmpty && !keptUserNote) {
-      _paste.removeListener(_syncFromPaste);
-      _paste.value = TextEditingValue(
-        text: chosen,
-        selection: TextSelection.collapsed(offset: chosen.length),
-      );
-      _paste.addListener(_syncFromPaste);
-    }
-    setState(() {
-      _parsed = parsed;
-      _type = parsed.updateType;
-      _summaryIsAuto = shouldFillSummary ? true : _summaryIsAuto;
+      _type = LifeUpdateType.other;
       _readingPhoto = false;
-      _filledFromPhoto = shouldFillSummary;
+      // Wait for Autogenerate description. A typed note can start the description.
+      if (note.isNotEmpty &&
+          (_summaryIsAuto || isPlaceholderLifeUpdateSummary(_summary.text))) {
+        _summaryIsAuto = false;
+      } else if (isPlaceholderLifeUpdateSummary(_summary.text)) {
+        _summary.clear();
+        _summaryIsAuto = false;
+      }
     });
-    if (shouldFillSummary) {
-      final summary = parsed.summary.isNotEmpty ? parsed.summary : chosen;
+    if (note.isNotEmpty && _summary.text.trim() != note) {
       _summary.value = TextEditingValue(
-        text: summary,
-        selection: TextSelection.collapsed(offset: summary.length),
-      );
-    } else if (keptUserNote && isPlaceholderLifeUpdateSummary(_summary.text)) {
-      final summary = parsed.summary.isNotEmpty ? parsed.summary : chosen;
-      _summary.value = TextEditingValue(
-        text: summary,
-        selection: TextSelection.collapsed(offset: summary.length),
+        text: note,
+        selection: TextSelection.collapsed(offset: note.length),
       );
     }
   }
@@ -171,31 +149,26 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
           );
       if (!mounted || gen != _photoReadGen) return;
       final suggested = result.extract.updateSummary?.trim() ?? '';
-      if (suggested.isNotEmpty) {
-        _applyPhotoSuggestion(suggested);
+      if (suggested.isNotEmpty && !isPlaceholderLifeUpdateSummary(suggested)) {
+        setState(() {
+          _summaryIsAuto = false;
+          _readingPhoto = false;
+          _filledFromPhoto = true;
+          _type = LifeUpdateType.other;
+        });
+        _summary.value = TextEditingValue(
+          text: suggested,
+          selection: TextSelection.collapsed(offset: suggested.length),
+        );
         return;
       }
-      final parsed = parseLifeUpdatePaste(_paste.text);
-      setState(() {
-        _readingPhoto = false;
-        _filledFromPhoto = false;
-        if (_summaryIsAuto && parsed.summary.isNotEmpty) {
-          _type = parsed.updateType;
-          _parsed = parsed;
-        }
-      });
-      if (_summaryIsAuto && parsed.summary.isNotEmpty && _summary.text != parsed.summary) {
-        _summary.value = TextEditingValue(
-          text: parsed.summary,
-          selection: TextSelection.collapsed(offset: parsed.summary.length),
-        );
-      } else if (_summary.text.trim().isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not read that photo. Add a short summary yourself.'),
-          ),
-        );
-      }
+      setState(() => _readingPhoto = false);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not describe that photo. Write the description yourself.'),
+        ),
+      );
     } on ApiException catch (e) {
       if (!mounted || gen != _photoReadGen) return;
       setState(() => _readingPhoto = false);
@@ -216,7 +189,16 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
     var updateType = _type;
     var parsed = _parsed;
     final paste = _paste.text.trim();
-    if (isPlaceholderLifeUpdateSummary(summary) && paste.isNotEmpty) {
+    final fromPicture = _imageBytes != null;
+    if (fromPicture) {
+      if (summary.isEmpty || isPlaceholderLifeUpdateSummary(summary)) return;
+      updateType = LifeUpdateType.other;
+      parsed = ParsedLifeUpdate(
+        updateType: updateType,
+        summary: summary,
+        sourceUrl: extractSourceUrl(paste),
+      );
+    } else if (isPlaceholderLifeUpdateSummary(summary) && paste.isNotEmpty) {
       parsed = parseLifeUpdatePaste(paste);
       summary = parsed.summary;
       updateType = parsed.updateType;
@@ -248,8 +230,11 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
     final theme = Theme.of(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final name = widget.contact.name;
-    final canSave = _summary.text.trim().isNotEmpty && !_readingPhoto;
+    final description = _summary.text.trim();
     final hasPhoto = _imageBytes != null;
+    final canSave = description.isNotEmpty &&
+        !_readingPhoto &&
+        !(hasPhoto && isPlaceholderLifeUpdateSummary(description));
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
@@ -266,8 +251,10 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Career news, a trip, or anything else — paste text, or attach a '
-                'photo. Ember reads the photo and fills in the update so you can edit it.',
+                hasPhoto
+                    ? 'Add a photo, then autogenerate a description or write one yourself. '
+                        'That description is what the suggested texts use.'
+                    : 'Career news, a trip, or anything else. Paste text, or attach a photo.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -317,7 +304,9 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
                             )
                           : const Icon(Icons.auto_awesome_outlined),
                       label: Text(
-                        _readingPhoto ? 'Reading…' : 'Read photo again',
+                        _readingPhoto
+                            ? 'Describing…'
+                            : 'Autogenerate description',
                       ),
                     ),
                 ],
@@ -325,7 +314,7 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
               if (_readingPhoto) ...[
                 const SizedBox(height: 8),
                 Text(
-                  'Reading the photo and filling in the update…',
+                  'Looking at the photo and writing a description…',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -333,7 +322,7 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
               ] else if (_filledFromPhoto) ...[
                 const SizedBox(height: 8),
                 Text(
-                  'Filled from the photo. Edit anything that looks off.',
+                  'Description from the photo. Edit anything that looks off.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -349,28 +338,33 @@ class _LifeUpdateSheetState extends State<_LifeUpdateSheet> {
                   ),
                 ),
               ],
-              const SizedBox(height: 12),
-              Text('What kind of news?', style: theme.textTheme.labelLarge),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final type in lifeUpdateTypes)
-                    ChoiceChip(
-                      label: Text(lifeUpdateTypeLabel(type)),
-                      selected: _type == type,
-                      onSelected: (_) => setState(() => _type = type),
-                    ),
-                ],
-              ),
+              if (!hasPhoto) ...[
+                const SizedBox(height: 12),
+                Text('What kind of news?', style: theme.textTheme.labelLarge),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final type in lifeUpdateTypes)
+                      ChoiceChip(
+                        label: Text(lifeUpdateTypeLabel(type)),
+                        selected: _type == type,
+                        onSelected: (_) => setState(() => _type = type),
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               TextField(
                 controller: _summary,
-                maxLines: 2,
+                maxLines: hasPhoto ? 3 : 2,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'One-line summary',
+                decoration: InputDecoration(
+                  labelText: hasPhoto ? 'Description' : 'One-line summary',
+                  hintText: hasPhoto
+                      ? 'What the photo shows, or what you want to remember'
+                      : null,
                 ),
                 onChanged: (_) {
                   _summaryIsAuto = false;
